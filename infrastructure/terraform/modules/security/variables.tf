@@ -38,7 +38,13 @@ variable "alert_email" {
 }
 
 variable "enable_config" {
-  description = "Create an AWS Config recorder + rules (only one recorder per region is allowed)."
+  description = "Create the AWS Config rules (and, with manage_config_recorder, the recorder)."
+  type        = bool
+  default     = true
+}
+
+variable "manage_config_recorder" {
+  description = "Create our own Config recorder. Set false when the account already has one (only one per region is allowed); the rules then use the existing recorder."
   type        = bool
   default     = true
 }

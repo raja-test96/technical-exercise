@@ -16,15 +16,16 @@ Public Access is on, the backup bucket policy is rejected: `aws s3control get-pu
 ## 1. Bootstrap (once per account)
 
 ```bash
-cd infrastructure/terraform/bootstrap
-terraform init
-terraform apply            # state bucket, GitHub OIDC provider, 3 pipeline roles
-# If the account already has the GitHub OIDC provider:  -var create_github_oidc_provider=false
-cd -
-scripts/configure-github.sh --variables   # environments, branch protection, Actions variables
+aws sts get-caller-identity   # confirm these are the TARGET account's keys
+scripts/bootstrap.sh          # state bucket, GitHub OIDC provider, 3 pipeline roles, then GitHub variables
+scripts/configure-github.sh   # (first time only) environments, branch protection, repo security settings
 ```
 
-The bootstrap state is local (`bootstrap/terraform.tfstate`, git-ignored). Keep it safe or import later.
+`bootstrap.sh` keeps the bootstrap state local (git-ignored) and **per account** (Terraform workspace
+`acct-<account-id>`; the first account stays in `default`). It reuses an existing GitHub OIDC provider and
+finishes with `configure-github.sh --variables`, which overwrites the repository variables
+(`TF_STATE_BUCKET`, the three role ARNs, `CLUSTER_ADMIN_PRINCIPALS_JSON` = the caller, `MONGO_SSH_PUBLIC_KEY`)
+with this account's values.
 
 ## 2. Infrastructure
 
@@ -77,9 +78,26 @@ after emptying the state bucket (it has `prevent_destroy`).
 
 Note: `aws_ebs_encryption_by_default` is an account/region setting. Destroying the stack turns it off again.
 
-## Moving to the Wiz CloudLabs account
+## Moving to the Wiz CloudLabs account (or any other account)
 
-1. Configure CLI credentials for the CloudLabs account and confirm with `aws sts get-caller-identity`.
-2. Check guardrails: account S3 BPA, which services are allowed (Config, GuardDuty, Security Hub, Inspector), and service quotas.
-   Disable any blocked service with the `enable_*` variables.
-3. Run steps 1–3. Nothing in the code is account-specific. Names derive from the account ID.
+Nothing in the code is account-specific: names derive from the account ID, and the pipelines read
+everything account-specific from repository variables that `bootstrap.sh` rewrites.
+
+1. Tear down the current environment first (`scripts/teardown.sh`) if you no longer need it. Both
+   accounts share one set of repository variables, so the pipelines can target only one account at a time.
+2. `aws configure` with the CloudLabs keys, then `aws sts get-caller-identity`.
+3. `scripts/bootstrap.sh` (answer `y` after checking the masked account ID).
+4. Actions → `infra` → Run workflow → `apply` → approve `infra-production`. Then Actions → `app` →
+   Run workflow (or push a change under `application/`).
+
+What the pipeline handles on its own (`scripts/preflight.sh`, runs before every plan/apply):
+
+| Situation in the new account | What happens |
+|---|---|
+| AWS Config recorder already exists | reused; only our 10 rules are added (`manage_config_recorder=false`) |
+| GuardDuty / Security Hub already enabled | not managed by Terraform (`enable_guardduty` / `enable_securityhub=false`), still active |
+| `CLUSTER_ADMIN_PRINCIPALS_JSON` still holds the old account's ARN | that principal is skipped with a Terraform warning; re-run `configure-github.sh --variables` |
+| Account-level S3 Block Public Access on | preflight **fails fast** with the fix: the public backup bucket [W5] is required, and changing an account-wide control is your decision |
+
+Still worth checking by hand: service control policies that block a service (Config, GuardDuty,
+Inspector, EKS) and quotas (VPCs, Elastic IPs, vCPUs), which no read-only check can fully predict.

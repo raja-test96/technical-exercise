@@ -13,28 +13,42 @@ locals {
   repo_root    = "${path.root}/../../../.."
 
   # GitHub Actions roles (created by ../../bootstrap) always get cluster-admin access entries,
-  # plus any human principals passed in.
+  # plus any human principals passed in. Principals from another AWS account are dropped (with
+  # a warning, see the check below), so a stale CLUSTER_ADMIN_PRINCIPALS_JSON left over from a
+  # previous account cannot break a deploy into a new one.
+  human_admins = {
+    for k, arn in var.cluster_admin_principal_arns : k => arn
+    if try(split(":", arn)[4], "") == local.account_id
+  }
   cluster_admins = merge(
     {
       gha-infra-apply = "arn:aws:iam::${local.account_id}:role/${var.project}-gha-infra-apply"
       gha-app-deploy  = "arn:aws:iam::${local.account_id}:role/${var.project}-gha-app-deploy"
     },
-    var.cluster_admin_principal_arns,
+    local.human_admins,
   )
+}
+
+check "cluster_admins_in_this_account" {
+  assert {
+    condition     = length(local.human_admins) == length(var.cluster_admin_principal_arns)
+    error_message = "Ignored cluster_admin_principal_arns from another AWS account: ${join(", ", [for k, v in var.cluster_admin_principal_arns : k if !contains(keys(local.human_admins), k)])}. Re-run scripts/configure-github.sh --variables with this account's credentials."
+  }
 }
 
 # ---------------------------------------------------------------- security baseline
 module "security" {
   source = "../../modules/security"
 
-  name               = local.name
-  region             = var.region
-  backup_bucket_arn  = "arn:aws:s3:::${local.backup_bucket_name}"
-  alert_email        = var.alert_email
-  enable_config      = var.enable_config
-  enable_guardduty   = var.enable_guardduty
-  enable_inspector   = var.enable_inspector
-  enable_securityhub = var.enable_securityhub
+  name                   = local.name
+  region                 = var.region
+  backup_bucket_arn      = "arn:aws:s3:::${local.backup_bucket_name}"
+  alert_email            = var.alert_email
+  enable_config          = var.enable_config
+  manage_config_recorder = var.manage_config_recorder
+  enable_guardduty       = var.enable_guardduty
+  enable_inspector       = var.enable_inspector
+  enable_securityhub     = var.enable_securityhub
 }
 
 # ---------------------------------------------------------------- network

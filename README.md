@@ -100,9 +100,3 @@ More: [docs/demo-guide.md](docs/demo-guide.md)
 - Intentional weaknesses and their detection: [security/security-findings.md](security/security-findings.md)
 - Attack path: [security/threat-model.md](security/threat-model.md)
 - How to fix each one: [security/remediation.md](security/remediation.md)
-
-## Upstream
-
-Application: [jeffthorne/tasky](https://github.com/jeffthorne/tasky) (MIT), originally
-[dogukanozdemir/golang-todo-mongodb](https://github.com/dogukanozdemir/golang-todo-mongodb).
-Changes made for this exercise are listed in [application/tasky/CHANGES.md](application/tasky/CHANGES.md).

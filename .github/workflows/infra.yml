@@ -1,6 +1,6 @@
 # Pipeline 1 - Infrastructure as Code (Terraform)
 #
-#   PR / push  : fmt -> validate -> shellcheck -> Checkov (BLOCKING) + Trivy config (report) -> plan
+#   PR / push  : fmt -> validate -> shellcheck -> Checkov (BLOCKING) + Trivy config (report) -> preflight -> plan
 #   main       : ... -> apply  (environment `infra-production` = required reviewer approval)
 #                     -> install platform components (AWS Load Balancer Controller)
 #   manual     : workflow_dispatch action=destroy -> ordered teardown (also approval-gated)
@@ -20,6 +20,7 @@ on:
       - "infrastructure/**"
       - "database/**"
       - "scripts/install-platform.sh"
+      - "scripts/preflight.sh"
       - "scripts/teardown.sh"
       - ".checkov.yaml"
       - ".github/workflows/infra.yml"
@@ -147,6 +148,9 @@ jobs:
       - name: terraform init
         run: terraform -chdir="$TF_DIR" init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
 
+      - name: Preflight (detect existing account services, S3 Block Public Access)
+        run: scripts/preflight.sh
+
       - name: terraform plan
         # -lock=false: plans never mutate state, and PR plans must not block an approved apply.
         run: |
@@ -196,6 +200,9 @@ jobs:
 
       - name: terraform init
         run: terraform -chdir="$TF_DIR" init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+
+      - name: Preflight (detect existing account services, S3 Block Public Access)
+        run: scripts/preflight.sh
 
       - name: terraform plan
         run: terraform -chdir="$TF_DIR" plan -no-color -out=tfplan

@@ -87,6 +87,12 @@ variable "enable_config" {
   default     = true
 }
 
+variable "manage_config_recorder" {
+  description = "Create our own Config recorder (scripts/preflight.sh sets false if the account already has one)."
+  type        = bool
+  default     = true
+}
+
 variable "enable_guardduty" {
   description = "Create a GuardDuty detector (disable if one already exists)."
   type        = bool

@@ -17,19 +17,19 @@ data "aws_iam_policy_document" "config_assume" {
 }
 
 resource "aws_iam_role" "config" {
-  count              = var.enable_config ? 1 : 0
+  count              = local.create_recorder ? 1 : 0
   name               = "${var.name}-aws-config"
   assume_role_policy = data.aws_iam_policy_document.config_assume.json
 }
 
 resource "aws_iam_role_policy_attachment" "config" {
-  count      = var.enable_config ? 1 : 0
+  count      = local.create_recorder ? 1 : 0
   role       = aws_iam_role.config[0].name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWS_ConfigRole"
 }
 
 resource "aws_config_configuration_recorder" "this" {
-  count    = var.enable_config ? 1 : 0
+  count    = local.create_recorder ? 1 : 0
   name     = "${var.name}-recorder"
   role_arn = aws_iam_role.config[0].arn
 
@@ -53,7 +53,7 @@ resource "aws_config_configuration_recorder" "this" {
 }
 
 resource "aws_config_delivery_channel" "this" {
-  count          = var.enable_config ? 1 : 0
+  count          = local.create_recorder ? 1 : 0
   name           = "${var.name}-delivery"
   s3_bucket_name = aws_s3_bucket.audit.id
   s3_key_prefix  = "config"
@@ -61,13 +61,17 @@ resource "aws_config_delivery_channel" "this" {
 }
 
 resource "aws_config_configuration_recorder_status" "this" {
-  count      = var.enable_config ? 1 : 0
+  count      = local.create_recorder ? 1 : 0
   name       = aws_config_configuration_recorder.this[0].name
   is_enabled = true
   depends_on = [aws_config_delivery_channel.this]
 }
 
 locals {
+  # An account can have only one Config recorder per region. If one already exists (common in
+  # managed lab accounts), keep using it and only add our rules on top.
+  create_recorder = var.enable_config && var.manage_config_recorder
+
   # rule name => [AWS managed rule identifier, what it catches in this environment]
   config_rules = {
     "s3-bucket-public-read-prohibited"           = ["S3_BUCKET_PUBLIC_READ_PROHIBITED", "public MongoDB backup bucket [W5]"]

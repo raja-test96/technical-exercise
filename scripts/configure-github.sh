@@ -74,6 +74,14 @@ if [ "${1:-}" = "--variables" ]; then
   gh variable set AWS_INFRA_PLAN_ROLE_ARN  -R "$REPO" -b "$(terraform -chdir="$B" output -raw infra_plan_role_arn)"
   gh variable set AWS_INFRA_APPLY_ROLE_ARN -R "$REPO" -b "$(terraform -chdir="$B" output -raw infra_apply_role_arn)"
   gh variable set AWS_APP_DEPLOY_ROLE_ARN  -R "$REPO" -b "$(terraform -chdir="$B" output -raw app_deploy_role_arn)"
+  # Cluster admin = the human running this (IAM user or role), in the SAME account as the roles.
+  # An assumed-role session ARN is mapped back to its role ARN (role paths are not preserved).
+  caller=$(aws sts get-caller-identity --query Arn --output text)
+  if [[ "$caller" == *":assumed-role/"* ]]; then
+    acct=$(cut -d: -f5 <<<"$caller"); role=$(cut -d/ -f2 <<<"$caller")
+    caller="arn:aws:iam::$acct:role/$role"
+  fi
+  gh variable set CLUSTER_ADMIN_PRINCIPALS_JSON -R "$REPO" -b "{\"admin\":\"$caller\"}"
   if [ -f "$HOME/.ssh/wiz-exercise-mongo.pub" ]; then
     gh variable set MONGO_SSH_PUBLIC_KEY -R "$REPO" -b "$(cat "$HOME/.ssh/wiz-exercise-mongo.pub")"
   fi

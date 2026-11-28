@@ -3,6 +3,7 @@
 #   PR / push  : fmt -> validate -> shellcheck -> Checkov (BLOCKING) + Trivy config (report) -> preflight -> plan
 #   main       : ... -> apply  (environment `infra-production` = required reviewer approval)
 #                     -> install platform components (AWS Load Balancer Controller)
+#                     -> starts the app workflow (build, scan, deploy), so a rebuild is one approval
 #   manual     : workflow_dispatch action=destroy -> ordered teardown (also approval-gated)
 #
 # Security: no stored AWS keys (GitHub OIDC -> short-lived STS creds); the plan role is
@@ -180,6 +181,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # OIDC -> apply role (trust policy: environment:infra-production only)
+      actions: write # start the app workflow after a successful apply (workflow_dispatch)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -221,6 +223,15 @@ jobs:
             echo "- MongoDB AMI: \`$(terraform -chdir="$TF_DIR" output -raw mongodb_ami_name)\`"
             echo "- Backup bucket: \`$(terraform -chdir="$TF_DIR" output -raw backup_bucket)\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Chain: a full rebuild is one approval. workflow_dispatch is the one event GITHUB_TOKEN may
+      # trigger, so this starts a normal app run (test -> scan -> push -> deploy -> verify) on main.
+      - name: Deploy the application (start the app workflow)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run app.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "- App deploy started: see the app workflow runs" >> "$GITHUB_STEP_SUMMARY"
 
   destroy:
     name: teardown (approval required)

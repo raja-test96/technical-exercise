@@ -92,19 +92,27 @@ jobs:
           docker run --rm -v "$PWD":/src -w /src "$TRIVY_IMAGE" config --quiet \
             --severity HIGH,CRITICAL --format sarif --output trivy-config.sarif .
 
-      - name: Hand scanner output back to the runner user (containers write as root)
+      # Scanner containers write as root; hand the files back and locate them explicitly
+      # (hashFiles() fails on this workspace, see docs/troubleshooting.md #9).
+      - name: Collect scan reports
+        id: reports
         if: always()
-        run: sudo chown -R "$(id -u):$(id -g)" .
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" .
+          checkov=$(find checkov-results -name '*.sarif' -print -quit 2>/dev/null || true)
+          echo "checkov=$checkov" >> "$GITHUB_OUTPUT"
+          if [ -f trivy-config.sarif ]; then echo "trivy=trivy-config.sarif" >> "$GITHUB_OUTPUT"; fi
+          ls -la checkov-results trivy-config.sarif 2>&1 || true
 
       - name: Upload Checkov SARIF
-        if: always() && hashFiles('checkov-results/results_sarif.sarif') != ''
+        if: always() && steps.reports.outputs.checkov != ''
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          sarif_file: checkov-results/results_sarif.sarif
+          sarif_file: ${{ steps.reports.outputs.checkov }}
           category: checkov-iac
 
       - name: Upload Trivy config SARIF
-        if: always() && hashFiles('trivy-config.sarif') != ''
+        if: always() && steps.reports.outputs.trivy != ''
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-config.sarif

@@ -45,13 +45,14 @@ resource "aws_vpc_security_group_ingress_rule" "ssh" {
 
 # MongoDB reachable only from the EKS cluster security group (nodes + pods).
 resource "aws_vpc_security_group_ingress_rule" "mongodb_from_eks" {
-  for_each                     = toset(var.mongodb_allowed_security_group_ids)
+  # count, not for_each: the SG IDs are unknown until apply, but the list length is known.
+  count                        = length(var.mongodb_allowed_security_group_ids)
   security_group_id            = aws_security_group.mongodb.id
   description                  = "MongoDB from EKS cluster SG only"
   ip_protocol                  = "tcp"
   from_port                    = 27017
   to_port                      = 27017
-  referenced_security_group_id = each.value
+  referenced_security_group_id = var.mongodb_allowed_security_group_ids[count.index]
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {

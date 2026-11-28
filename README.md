@@ -84,7 +84,7 @@ scripts/teardown.sh
 
 ## Proving the exercise requirements
 
-| Requirement | How to show it |
+| Requirement | Commands |
 |---|---|
 | `wizexercise.txt` in the image | `docker run --rm --entrypoint cat <image> /app/wizexercise.txt` |
 | …and in the running container | `kubectl -n tasky exec deploy/tasky -- cat /app/wizexercise.txt` |

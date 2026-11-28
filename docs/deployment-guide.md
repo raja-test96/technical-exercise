@@ -30,7 +30,9 @@ with this account's values.
 ## 2. Infrastructure
 
 **Via pipeline:** push to `main`. Then `infra` → `terraform plan` → approve the `infra-production`
-deployment in the Actions UI → `apply` → `install-platform.sh`.
+deployment in the Actions UI → `apply` → `install-platform.sh` → the `app` workflow starts automatically
+(build, scan, push, deploy, verify). A full rebuild is therefore one run plus one approval:
+`gh workflow run infra.yml -R raja-test96/technical-exercise -f action=apply`.
 
 **Locally:**
 ```bash
@@ -87,8 +89,8 @@ everything account-specific from repository variables that `bootstrap.sh` rewrit
    accounts share one set of repository variables, so the pipelines can target only one account at a time.
 2. `aws configure` with the CloudLabs keys, then `aws sts get-caller-identity`.
 3. `scripts/bootstrap.sh` (answer `y` after checking the masked account ID).
-4. Actions → `infra` → Run workflow → `apply` → approve `infra-production`. Then Actions → `app` →
-   Run workflow (or push a change under `application/`).
+4. Actions → `infra` → Run workflow → `apply` → approve `infra-production`. The `app` workflow then
+   starts by itself and deploys the application.
 
 What the pipeline handles on its own (`scripts/preflight.sh`, runs before every plan/apply):
 

@@ -67,6 +67,16 @@ Real issues hit while building this lab, with how each was diagnosed and fixed, 
 - **Fix:** the bootstrap builds the `sub` from `github_owner_id` / `github_repo_id`. This is more secure:
   a renamed, or deleted-and-recreated, repo with the same name can no longer assume the roles.
 
+### 12. First real deploy: MongoDB bootstrap failed with "Could not get lock /var/lib/dpkg/lock-frontend"
+- **Symptom:** after `terraform apply`, `mongod: command not found`. `/var/log/mongo-bootstrap.log` ended at
+  `Unable to acquire the dpkg frontend lock ... held by process 1849 (dpkg)`.
+- **Cause:** on first boot Ubuntu's own apt jobs (cloud-init / unattended-upgrades) hold the dpkg lock while
+  user-data runs. The container test could not reproduce it, because containers don't run boot-time apt jobs.
+- **Fix:** every apt call goes through `apt-get -o DPkg::Lock::Timeout=900` (apt ≥ 1.9.11; focal ships 2.0).
+  The live VM was recovered by copying the fixed script and running `/usr/local/sbin/mongo-bootstrap.sh`
+  (idempotent, done-marker based). Bootstrap finished in about 1 min with MongoDB 4.4.29, and the first backup landed in S3.
+- **Lesson:** offline tests prove the logic. Only a real boot proves the boot sequence.
+
 ## Runbook
 
 | Symptom | Check | Likely cause / fix |

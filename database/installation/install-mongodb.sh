@@ -30,10 +30,12 @@ if [ -f "$DONE_MARKER" ]; then
 fi
 
 export DEBIAN_FRONTEND=noninteractive
+# On first boot cloud-init/unattended-upgrades hold the dpkg lock; wait for it instead of failing.
+apt_get() { apt-get -o DPkg::Lock::Timeout=900 "$@"; }
 
 # ---------------------------------------------------------------- packages
-apt-get update -y
-apt-get install -y --no-install-recommends gnupg curl unzip python3 ca-certificates
+apt_get update -y
+apt_get install -y --no-install-recommends gnupg curl unzip python3 ca-certificates
 
 if ! command -v aws >/dev/null 2>&1; then
   curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
@@ -47,13 +49,13 @@ curl -fsSL "https://www.mongodb.org/static/pgp/server-${MAJOR_MINOR}.asc" \
   | gpg --dearmor --yes -o "/usr/share/keyrings/mongodb-server-${MAJOR_MINOR}.gpg"
 echo "deb [ arch=amd64 signed-by=/usr/share/keyrings/mongodb-server-${MAJOR_MINOR}.gpg ] https://repo.mongodb.org/apt/ubuntu focal/mongodb-org/${MAJOR_MINOR} multiverse" \
   > "/etc/apt/sources.list.d/mongodb-org-${MAJOR_MINOR}.list"
-apt-get update -y
+apt_get update -y
 
 PKGS="mongodb-org mongodb-org-server mongodb-org-shell mongodb-org-mongos mongodb-org-tools mongodb-org-database-tools-extra"
 PINNED=""
 for p in $PKGS; do PINNED="$PINNED $p=$MONGODB_VERSION"; done
 # shellcheck disable=SC2086
-apt-get install -y $PINNED
+apt_get install -y $PINNED
 # INTENTIONAL: hold the outdated version so unattended-upgrades never patches it.
 # shellcheck disable=SC2086
 apt-mark hold $PKGS

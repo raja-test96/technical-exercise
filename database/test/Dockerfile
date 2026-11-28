@@ -23,6 +23,7 @@ RUN /usr/local/sbin/mongo-bootstrap.sh \
  && echo "--- app user cannot read admin db" \
  && ! mongo --quiet -u tasky -p apppw --authenticationDatabase admin admin --eval 'db.system.users.find().toArray()' \
  && echo "--- run backup again (as the timer would)" \
+ && sleep 1 \
  && /usr/local/bin/mongo-backup.sh \
  && ls -l /tmp/fake-s3/test-bucket/backups/ \
  && test "$(ls /tmp/fake-s3/test-bucket/backups/ | wc -l)" -ge 2 \

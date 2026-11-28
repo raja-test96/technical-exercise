@@ -30,7 +30,7 @@ Last updated: 2026-11-28 (Phases 1–4 + pipelines/docs; AWS deployment pending 
 ## DevSecOps
 | # | Requirement | Implementation | Status |
 |---|---|---|---|
-| D1 | Code in VCS | GitHub `raja-test96/wiz-technical-exercise` (public) | see below |
+| D1 | Code in VCS | GitHub `raja-test96/technical-exercise` (public) | see below |
 | D2 | IaC pipeline | `.github/workflows/infra.yml`: fmt, validate, shellcheck, Checkov (gate), Trivy config, plan, approval-gated apply, ordered destroy | 🟡 (lint ✅ actionlint) |
 | D3 | App build/push/deploy pipeline | `.github/workflows/app.yml`: vet, test (-race), govulncheck, build, wizexercise check, Trivy (gate), SBOM, Checkov K8s, ECR push, deploy, verify | 🟡 |
 | D4 | Repo controls + IaC/image scanning | branch protection, required checks + review, environments, secret scanning + push protection, Dependabot, CodeQL, gitleaks, OIDC, SHA-pinned actions | 🟡 |

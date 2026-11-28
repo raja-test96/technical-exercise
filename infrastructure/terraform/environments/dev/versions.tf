@@ -29,8 +29,8 @@ provider "aws" {
       Project     = var.project
       Environment = "dev"
       ManagedBy   = "terraform"
-      Repository  = "raja-test96/wiz-technical-exercise"
-      Purpose     = "wiz-technical-exercise-intentionally-vulnerable-lab"
+      Repository  = "raja-test96/technical-exercise"
+      Purpose     = "technical-exercise-intentionally-vulnerable-lab"
     }
   }
 }

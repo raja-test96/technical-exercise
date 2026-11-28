@@ -5,7 +5,7 @@
 #   scripts/configure-github.sh --variables     # + Actions variables from the bootstrap outputs
 set -euo pipefail
 
-REPO="${REPO:-raja-test96/wiz-technical-exercise}"
+REPO="${REPO:-raja-test96/technical-exercise}"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 echo "==> security & analysis: secret scanning + push protection, Dependabot alerts/updates"

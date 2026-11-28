@@ -3,7 +3,7 @@
 Run from a shell with AWS credentials for the lab account. Variables used throughout:
 
 ```bash
-cd wiz-technical-exercise
+cd technical-exercise
 TF="terraform -chdir=infrastructure/terraform/environments/dev"
 REGION=$($TF output -raw region); CLUSTER=$($TF output -raw cluster_name)
 VM_IP=$($TF output -raw mongodb_public_ip); BUCKET=$($TF output -raw backup_bucket)

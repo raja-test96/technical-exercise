@@ -43,6 +43,18 @@ Real issues hit while building this lab, with how each was diagnosed and fixed, 
 - Path-filtered workflows never report on PRs that don't touch those paths, so required checks stay
   pending forever. PR triggers therefore have no path filter. Only `push` to main is path-filtered.
 
+### 8. First CI run: govulncheck failed with 38 stdlib vulnerabilities (Go 1.26.0)
+- **Cause:** `setup-go` with `go-version-file: go.mod` installed exactly the `go 1.26.0` directive, while the
+  image builds with `golang:1.27-alpine`. CI was testing a different, vulnerable toolchain (net/url,
+  crypto/x509, html/template; fixed in 1.26.1).
+- **Fix:** pin `go-version: "1.27"` + `check-latest` in all workflows, matching the Dockerfile. The gate did
+  its job: it caught toolchain drift between CI and the shipped artifact.
+
+### 9. First CI run: Trivy config "multiple targets cannot be specified"; `hashFiles()` failed on SARIF files
+- Trivy accepts one target, so the whole repo is scanned as `.`.
+- Scanner containers run as root, so their output files were owned by root and the runner's `hashFiles()`
+  could not read them. A `sudo chown -R` step runs before the SARIF uploads.
+
 ## Runbook
 
 | Symptom | Check | Likely cause / fix |

@@ -90,8 +90,11 @@ jobs:
         if: always()
         run: |
           docker run --rm -v "$PWD":/src -w /src "$TRIVY_IMAGE" config --quiet \
-            --severity HIGH,CRITICAL --format sarif --output trivy-config.sarif \
-            infrastructure/terraform kubernetes
+            --severity HIGH,CRITICAL --format sarif --output trivy-config.sarif .
+
+      - name: Hand scanner output back to the runner user (containers write as root)
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" .
 
       - name: Upload Checkov SARIF
         if: always() && hashFiles('checkov-results/results_sarif.sarif') != ''

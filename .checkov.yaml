@@ -1,0 +1,19 @@
+# Checkov configuration for the CI gate (infra + app pipelines).
+#
+# Policy: the build FAILS on any finding that is not explicitly accepted.
+#   * Intentional exercise weaknesses and resource-specific accepted risks are skipped
+#     INLINE (`#checkov:skip=<ID>:INTENTIONAL ...`) right next to the resource, so every
+#     exception is visible in code review.
+#   * Only the global, cost-driven lab trade-offs below are skipped here.
+compact: true
+quiet: true
+framework:
+  - terraform
+  - kubernetes
+skip-check:
+  - CKV_AWS_144   # S3 cross-region replication: not justified for a disposable lab
+  - CKV2_AWS_62   # S3 event notifications: no consumer for them in this design
+  - CKV_AWS_338   # CloudWatch 1-year log retention: 30 days for cost (S3 audit copy kept 90 days)
+  - CKV2_AWS_48   # AWS Config "record all resources": we record only the types our rules evaluate (cost)
+  - CKV2_AWS_45   # same as CKV2_AWS_48
+  - CKV2_AWS_3    # GuardDuty organisation-wide: single standalone account

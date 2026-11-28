@@ -1,0 +1,18 @@
+#!/bin/bash
+# EC2 user-data (rendered by Terraform). Contains NO secrets.
+set -euo pipefail
+
+cat > /etc/wiz-mongo.env <<'EOF'
+AWS_REGION=${region}
+MONGO_SECRET_ID=${secret_id}
+BACKUP_BUCKET=${bucket}
+MONGODB_VERSION=${mongodb_version}
+BACKUP_SCHEDULE='${backup_schedule}'
+EOF
+chmod 0644 /etc/wiz-mongo.env
+
+echo '${install_b64}' | base64 -d > /usr/local/sbin/mongo-bootstrap.sh
+echo '${backup_b64}' | base64 -d > /usr/local/bin/mongo-backup.sh
+chmod 0750 /usr/local/sbin/mongo-bootstrap.sh /usr/local/bin/mongo-backup.sh
+
+/usr/local/sbin/mongo-bootstrap.sh

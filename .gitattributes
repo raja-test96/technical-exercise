@@ -1,0 +1,9 @@
+# Scripts run on Linux (EC2 user-data, CI runners, containers): force LF even on Windows checkouts.
+* text=auto
+*.sh text eol=lf
+*.tftpl text eol=lf
+database/test/stubs/* text eol=lf
+*.tf text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf

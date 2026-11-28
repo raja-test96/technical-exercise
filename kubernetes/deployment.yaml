@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tasky
+  namespace: tasky
+  labels:
+    app.kubernetes.io/name: tasky
+  annotations:
+    # Accepted/intentional Checkov findings (CI gate fails on anything else):
+    checkov.io/skip1: CKV_K8S_38=INTENTIONAL [W6] SA token mounted - exercise requires cluster-admin for the app
+    checkov.io/skip2: CKV_K8S_35=exercise requires MongoDB access via a Kubernetes environment variable
+    checkov.io/skip3: CKV_K8S_14=TASKY_IMAGE placeholder is replaced with an immutable git-SHA tag at deploy time
+    checkov.io/skip4: CKV_K8S_43=immutable ECR tags give the same guarantee as digests here
+    checkov.io/skip5: CKV_K8S_15=tags are immutable, so IfNotPresent cannot serve a stale image
+    checkov.io/skip6: CKV2_K8S_6=NetworkPolicy is a listed improvement (would block the attack-path demo)
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tasky
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tasky
+    spec:
+      serviceAccountName: tasky # bound to cluster-admin, see rbac.yaml [W6]
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: tasky
+      containers:
+        - name: tasky
+          # Replaced at deploy time with <ecr-repo>:<git-sha> (immutable tag).
+          image: TASKY_IMAGE
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Exercise requirement: MongoDB access configured via a Kubernetes env var.
+            # The value contains credentials, so it comes from a Secret, not plain text.
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: tasky-secrets
+                  key: MONGODB_URI
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tasky-secrets
+                  key: SECRET_KEY
+          envFrom:
+            - configMapRef:
+                name: tasky-config
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              # bcrypt cost 14 is CPU-heavy (~1s/hash); a tight CPU limit makes logins slow.
+              cpu: "1"
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

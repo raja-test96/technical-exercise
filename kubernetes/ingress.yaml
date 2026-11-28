@@ -1,0 +1,32 @@
+# Kubernetes Ingress -> AWS Load Balancer Controller -> internet-facing Application Load Balancer.
+# The ALB lives in the public subnets (tagged kubernetes.io/role/elb=1) and forwards straight
+# to pod IPs in the private subnets (target-type: ip).
+#
+# Note: HTTP only - there is no domain/ACM certificate in this lab. With a domain, add
+#   alb.ingress.kubernetes.io/certificate-arn + listen-ports HTTPS:443 + ssl-redirect.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tasky
+  namespace: tasky
+  labels:
+    app.kubernetes.io/name: tasky
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    alb.ingress.kubernetes.io/healthcheck-path: /
+    alb.ingress.kubernetes.io/load-balancer-attributes: routing.http.drop_invalid_header_fields.enabled=true
+    alb.ingress.kubernetes.io/tags: Project=wiz-exercise
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tasky
+                port:
+                  name: http

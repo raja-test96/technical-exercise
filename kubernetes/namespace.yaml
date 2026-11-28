@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tasky
+  labels:
+    app.kubernetes.io/part-of: wiz-exercise
+    # PREVENTATIVE CONTROL: Pod Security Admission.
+    # `baseline` is ENFORCED (privileged pods, hostPath, hostNetwork... are rejected);
+    # `restricted` is warned/audited so drift is visible without breaking the app.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: latest

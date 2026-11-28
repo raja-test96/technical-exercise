@@ -1,0 +1,11 @@
+# Non-sensitive configuration. Sensitive values (MONGODB_URI, SECRET_KEY) live in the
+# `tasky-secrets` Secret, which the app pipeline syncs from AWS Secrets Manager.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tasky-config
+  namespace: tasky
+  labels:
+    app.kubernetes.io/name: tasky
+data:
+  GIN_MODE: release

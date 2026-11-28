@@ -1,0 +1,12 @@
+#!/bin/bash
+# Test stub for systemctl (no systemd inside a container build).
+set -uo pipefail
+case "$1" in
+  restart|start)
+    case "${2:-}" in
+      mongod) mongod --config /etc/mongod.conf --fork >/dev/null ;;
+      mongo-backup.service) set -a; . /etc/wiz-mongo.env; set +a; /usr/local/bin/mongo-backup.sh ;;
+    esac ;;
+  enable|daemon-reload) : ;;
+  *) echo "systemctl stub: $*" ;;
+esac

@@ -1,0 +1,37 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+plan.txt
+crash.log
+*.auto.tfvars
+override.tf
+override.tf.json
+*_override.tf
+
+# Secrets / credentials - never commit
+.env
+*.env
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+wiz-exercise-mongo*
+kubeconfig*
+
+# Scan / build outputs
+checkov-results/
+*.sarif
+sbom*.json
+*.tar
+*.tar.gz
+coverage.out
+.alb-hostname
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

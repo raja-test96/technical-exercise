@@ -1,0 +1,60 @@
+# Troubleshooting
+
+Real issues hit while building this lab, with how each was diagnosed and fixed, followed by a general runbook.
+
+## Issues encountered during the build
+
+### 1. `apt-get update`: "The repository 'https://repo.mongodb.org/... focal/mongodb-org/4.4 InRelease' is not signed"
+- **Symptom:** the MongoDB bootstrap test failed at the first `apt-get update` after adding the repo.
+- **Diagnosis:** downloaded `Release`/`Release.gpg` by hand. `gpgv` against `server-4.4.asc` reported a
+  *Good signature* (key valid until 2027), so the repo was fine. The script set `umask 027`, which made the
+  keyring `0640 root:root`. apt verifies signatures as the unprivileged `_apt` user, which could not read
+  the key.
+- **Fix:** `umask 022` in `install-mongodb.sh`. Sensitive files get explicit modes instead (mktemp `600`,
+  backup dir `700`).
+
+### 2. `go vet` failed the test stage: "the cancel function is not used on all paths (possible context leak)"
+- **Cause:** upstream `todoController.go` called `defer cancel()` after early `return`s.
+- **Fix:** `defer cancel()` directly after `context.WithTimeout`. This was a real resource leak, not just lint noise.
+
+### 3. `go vet` structtag warnings on `models/models.go`
+- **Cause:** upstream struct tags separate keys with tabs. Go's tag parser then ignores the `bson:` part, so
+  MongoDB stores `name`/`status`/`userid`, and `ClearAll` relies on that (`bson.M{"userid": ...}`).
+- **Decision:** don't "fix" it, because that would silently change the stored schema. Run `go vet -structtag=false`.
+
+### 4. Local Docker: "Operation not permitted" executing any binary created inside a running container
+- **Symptom:** `go install govulncheck` then running it, or even `cp /bin/busybox /tmp/bb && /tmp/bb`, failed.
+  Binaries shipped in image layers ran fine.
+- **Cause:** a host security policy on the workstation blocks execution of files written to a container's
+  writable layer. This is the same idea as runtime drift prevention.
+- **Workaround:** put tools and tests into image build layers (`docker build --target test`, a tools image
+  for govulncheck). CI runners are unaffected.
+
+### 5. govulncheck still reported GO-2026-5676 after upgrading direct dependencies
+- **Cause:** gin 1.12 pulls in `quic-go` transitively. govulncheck reports only vulnerabilities reachable
+  from our code, so it surfaced this one.
+- **Fix:** `go get github.com/quic-go/quic-go@latest`. govulncheck now reports 0.
+
+### 6. Checkov missed open SSH and the cluster-admin binding
+- The SSH rule uses `aws_vpc_security_group_ingress_rule` with `for_each` over a variable, and Checkov
+  didn't resolve it. Trivy `config` flagged it (AWS-0107). Both scanners run in the pipeline for this reason.
+
+### 7. Required status checks would block PRs
+- Path-filtered workflows never report on PRs that don't touch those paths, so required checks stay
+  pending forever. PR triggers therefore have no path filter. Only `push` to main is path-filtered.
+
+## Runbook
+
+| Symptom | Check | Likely cause / fix |
+|---|---|---|
+| Ingress has no ADDRESS | `kubectl -n kube-system logs deploy/aws-load-balancer-controller` | Pod Identity association missing; subnets missing `kubernetes.io/role/elb`; controller can't reach IMDS (region/vpcId must be set, hop limit 1) |
+| ALB returns 502/503 | `kubectl -n tasky get endpoints tasky`; target group health in the console | Pods not Ready (readiness probe `/`), or the SG doesn't allow ALB → pod (the controller manages this) |
+| Pods `CrashLoopBackOff` | `kubectl -n tasky logs deploy/tasky --previous` | `SECRET_KEY must be set` → secret not synced (`scripts/deploy-app.sh`); `error parsing uri` → bad `MONGODB_URI` |
+| App loads, login spins/500 | `kubectl -n tasky logs deploy/tasky`; from a pod: `nc -zv <vm-ip> 27017` | SG rule missing (must reference the **cluster** SG); mongod down: `sudo systemctl status mongod` |
+| `Authentication failed` in app logs | `mongo -u tasky -p … --authenticationDatabase admin` on the VM | Secret rotated without recreating the user; rerun `deploy-app.sh` to resync |
+| Bootstrap didn't finish | `sudo tail -100 /var/log/mongo-bootstrap.log`; `cloud-init status --long` | apt repo / network errors; rerun with `sudo rm /var/lib/mongo-bootstrap.done && sudo /usr/local/sbin/mongo-bootstrap.sh` |
+| No backups in S3 | `systemctl list-timers mongo-backup*`; `journalctl -u mongo-backup -n 50` | IAM (`s3:PutObject` on `backups/*`), secret read, mongod auth |
+| `kubectl`: "the server has asked for the client to provide credentials" | `aws sts get-caller-identity`; `aws eks list-access-entries --cluster-name wiz-exercise-eks` | Your principal has no access entry. Add it to `cluster_admin_principal_arns` |
+| Pipeline `Not authorized to perform sts:AssumeRoleWithWebIdentity` | role trust policy `sub` | Job not running in the expected environment/branch, or repo renamed |
+| `terraform destroy` hangs on VPC/subnets | `aws elbv2 describe-load-balancers` | ALB or SGs created by the LB controller still exist. Always use `scripts/teardown.sh` (deletes the Ingress first) |
+| `terraform apply` errors creating Config recorder / GuardDuty detector / Security Hub | — | Already enabled in the account. Set `enable_config` / `enable_guardduty` / `enable_securityhub = false` |

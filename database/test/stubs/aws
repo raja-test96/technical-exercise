@@ -1,0 +1,14 @@
+#!/bin/bash
+# Test stub for the AWS CLI (only the calls the Mongo scripts make).
+set -euo pipefail
+case "$1 $2" in
+  "secretsmanager get-secret-value")
+    echo '{"admin_username":"admin","admin_password":"adminpw","app_username":"tasky","app_password":"apppw","app_database":"go-mongodb","backup_username":"backup","backup_password":"backuppw"}'
+    ;;
+  "s3 cp")
+    src="$3"; dst="${4#s3://}"
+    mkdir -p "/tmp/fake-s3/$(dirname "$dst")"
+    cp "$src" "/tmp/fake-s3/$dst"
+    ;;
+  *) echo "aws stub: unsupported call: $*" >&2; exit 1 ;;
+esac

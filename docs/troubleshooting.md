@@ -55,6 +55,18 @@ Real issues hit while building this lab, with how each was diagnosed and fixed, 
 - Scanner containers run as root, so their output files were owned by root and the runner's `hashFiles()`
   could not read them. A `sudo chown -R` step runs before the SARIF uploads.
 
+### 10. `terraform plan`: "Invalid for_each argument" on the MongoDB SG rule
+- `for_each = toset([eks_cluster_sg_id])`: the SG ID is unknown until apply, so Terraform can't build the keys.
+- **Fix:** `count = length(list)`. The length is known at plan time.
+
+### 11. Pipeline: "Not authorized to perform sts:AssumeRoleWithWebIdentity" (OIDC)
+- **Diagnosis:** `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` returned
+  `use_immutable_subject: true`, with prefix `repo:raja-test96@235037324/technical-exercise@1475413624`.
+  GitHub's immutable subject claims embed the numeric owner and repo IDs, but the trust policy expected
+  `repo:raja-test96/technical-exercise:...`.
+- **Fix:** the bootstrap builds the `sub` from `github_owner_id` / `github_repo_id`. This is more secure:
+  a renamed, or deleted-and-recreated, repo with the same name can no longer assume the roles.
+
 ## Runbook
 
 | Symptom | Check | Likely cause / fix |

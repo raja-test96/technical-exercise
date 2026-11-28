@@ -1,7 +1,7 @@
 # Presentation plan: 45 minutes (slides + live demo)
 
 Audience: 2–3 Wiz panelists (cloud security, DevOps). Format: about 20 min slides and about 25 min live, with questions throughout.
-Live commands are in [demo-guide.md](demo-guide.md). Likely questions are in [interview-qa.md](interview-qa.md).
+Deck: [presentation/technical-exercise-v4.pptx](presentation/technical-exercise-v4.pptx) (16 slides, speaker notes). Live commands are in [demo-guide.md](demo-guide.md). Likely questions are in [interview-qa.md](interview-qa.md).
 
 | # | Min | Section | Slide content | Live |
 |---|---|---|---|---|

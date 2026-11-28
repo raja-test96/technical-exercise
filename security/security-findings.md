@@ -5,26 +5,35 @@ accidental application weaknesses inherited from upstream Tasky and left in plac
 and not deliberate. **Status** says what has actually been verified in this environment.
 Nothing is claimed for Wiz: no Wiz tenant was available.
 
-Legend for "Detected by": ✅ verified in this repo/environment · ⏳ configured, to be verified after deploy
+Legend: ✅ verified in AWS on 2026-11-28 (raw output in [evidence/aws-validation-2026-11-28.txt](evidence/aws-validation-2026-11-28.txt)) ·
+✅ CI = verified in the pipeline / GitHub Security tab · ❌ = control did **not** detect it (a real gap)
 
 ## Summary
 
-| ID | Resource | Weakness | Severity | Preventative control | Detective control(s) |
+| ID | Resource | Weakness | Severity | Preventative control (verified) | Detective control (verified result) |
 |---|---|---|---|---|---|
-| W1 | `aws_instance.mongodb` | Ubuntu 20.04 (standard support ended May 2025) | High | — | Inspector v2 EC2 ⏳ |
-| W2 | MongoDB on the VM | MongoDB 4.4.29 (EOL Feb 2024), `apt-mark hold` | High | — | Inspector v2 ⏳ |
-| W3 | `aws_security_group.mongodb` | SSH 22/tcp from `0.0.0.0/0` | High | — | Trivy config AWS-0107 ✅, Config `restricted-ssh` ⏳, Security Hub EC2.13 ⏳, VPC flow logs ⏳ |
-| W4 | `aws_iam_role.mongodb` + policy `…-intentionally-overpermissive` | `ec2:*` + `iam:PassRole *` on the instance profile | Critical | **Permissions boundary** (caps instance types/region, blocks IAM writes and audit tampering) ⏳ | Checkov CKV_AWS_107/109/110/111/356 ✅, Config `iam-policy-no-statements-with-full-access` ⏳, GuardDuty (instance creds used off-instance) ⏳ |
-| W5 | `aws_s3_bucket` mongo-backups | Public `GetObject` + `ListBucket`; BPA relaxed | Critical | S3 TLS-only policy (partial) | Checkov CKV_AWS_54/56, CKV2_AWS_6 ✅, Trivy AWS-0087/0093 ✅, Config `s3-bucket-public-read-prohibited` and `s3-bucket-level-public-access-prohibited` ⏳, CloudTrail data events + alarm `S3PolicyOrPABChanges` ⏳ |
-| W6 | `ClusterRoleBinding tasky-cluster-admin` | App ServiceAccount = `cluster-admin`, token auto-mounted | Critical | PSA `baseline` stops privileged pods in `tasky` ⏳ | Checkov CKV_K8S_38 ✅, EKS audit logs ⏳, GuardDuty EKS audit-log findings ⏳ |
-| E1 | `aws_eks_cluster` | Public API endpoint `0.0.0.0/0` (accepted risk) | Medium | IAM auth + access entries | Checkov CKV_AWS_38/39 ✅, Trivy AWS-0040/0041 ✅, Config `eks-endpoint-no-public-access` ⏳ |
-| E2 | ALB `tasky` | HTTP only (no domain/ACM) | Medium | — | Security Hub ELB controls ⏳ |
-| E3 | MongoDB VM | Public IP in a public subnet | Medium | — | Checkov CKV_AWS_88 ✅, Config `ec2-instance-no-public-ip` ⏳ |
-| A1 | Tasky handlers | IDOR: `:userid` not checked against the JWT; `GET /todo/:id` unauthenticated | High | — | CodeQL (may or may not flag) ⏳, manual review ✅ |
-| A2 | Tasky cookies | No `HttpOnly`/`Secure`/`SameSite` | Medium | — | manual review ✅ |
-| A3 | `database.go` (upstream) | Logged full `MONGODB_URI` incl. password | High | **Fixed** (redacted) ✅ | unit test `TestRedactURIHidesPassword` ✅ |
-| A4 | `auth` (upstream) | Empty `SECRET_KEY` → forgeable JWTs | High | **Fixed** (fail fast) ✅ | verified: container exits "SECRET_KEY must be set" ✅ |
-| A5 | image/deps (upstream) | Go 1.19, Alpine 3.17.0, `dgrijalva/jwt-go` | High | **Fixed**: CI gate blocks fixable HIGH/CRITICAL ✅ | Trivy 2 CRIT/90 HIGH → 0 ✅; govulncheck 14 → 0 ✅ ([evidence](evidence/scan-baseline.md)) |
+| W1 | MongoDB VM `i-0225a7dfca70350c5` | Ubuntu 20.04.6, kernel 5.15.0-1084, OpenSSH 8.2p1 | High | — | ✅ Inspector: **306 CRITICAL / 1,778 HIGH / 1,269 MEDIUM** (kernel, OpenSSH CVE-2026-35414/35385 HIGH) |
+| W2 | MongoDB on the VM | MongoDB 4.4.29 (EOL), packages held | High | — | ❌ Inspector: 0 findings on `mongodb-org` (third-party apt repo not mapped). Only CI/manual (`mongod --version`) shows it |
+| W3 | SG `wiz-exercise-mongodb-sg` | SSH 22/tcp from `0.0.0.0/0` | High | — | ✅ Config `restricted-ssh` NON_COMPLIANT (sg-078b…), ✅ Security Hub **EC2.18** HIGH, ✅ CI Trivy AWS-0107, ❌ Checkov missed it |
+| W4 | role `wiz-exercise-mongodb-role` | `ec2:*` + `iam:PassRole *` | Critical | ✅ **Permissions boundary**: c5.4xlarge, non-IMDSv2, other region, `iam:CreateUser` → *explicit deny in a permissions boundary*; t3.micro still allowed | ✅ Config `iam-policy-no-statements-with-full-access` NON_COMPLIANT, ✅ CloudTrail records each denied call by the instance role, ✅ alarms `UnauthorizedAPICalls` + `AuditTamperAttempts` → ALARM, ✅ CI Checkov CKV_AWS_107/109/110/111/356 |
+| W5 | bucket `wiz-exercise-mongo-backups-<acct>` | Public read + list | Critical | partial: TLS-only (plain HTTP → 403) | ✅ **GuardDuty `Policy:S3/BucketAnonymousAccessGranted` (8.0)**, ✅ Config 2 S3 rules NON_COMPLIANT, ✅ Security Hub **S3.2 CRITICAL**, ✅ CloudTrail data events: ANONYMOUS `ListObjects`/`GetObject` with source IP |
+| W6 | `ClusterRoleBinding tasky-cluster-admin` | App SA = cluster-admin, token mounted | Critical | partial: ✅ PSA baseline rejected a privileged pod in `tasky` | ✅ **EKS audit log** shows the SA listing `secrets` (kube-system), `clusterrolebindings`, `nodes` and getting `tasky-secrets` (all 200), ✅ CI Checkov CKV_K8S_38. ❌ GuardDuty raised no EKS finding for it |
+| E1 | `wiz-exercise-eks` | Public API endpoint (accepted risk) | Medium | IAM + access entries | ✅ Config `eks-endpoint-no-public-access` NON_COMPLIANT, ✅ Security Hub **EKS.1** HIGH, ✅ CI Trivy AWS-0040/0041 |
+| E2 | ALB | HTTP only | Medium | — | ⏳ Security Hub ELB controls (still INSUFFICIENT_DATA at collection time) |
+| E3 | MongoDB VM | Public IPv4 | Medium | — | ✅ Config `ec2-instance-no-public-ip` NON_COMPLIANT, ✅ Security Hub **EC2.9** HIGH |
+| A1 | Tasky handlers | IDOR (`:userid` not checked against JWT; `GET /todo/:id` unauthenticated) | High | — | manual review ✅. CodeQL did not flag the IDOR itself |
+| A2 | Tasky cookies | No `Secure`/`HttpOnly`/`SameSite` | Medium | — | ✅ CI CodeQL `go/cookie-secure-not-set`, `go/cookie-httponly-not-set` (16 alerts) |
+| A3 | `database.go` (upstream) | Logged `MONGODB_URI` incl. password | High | **Fixed** ✅ | ✅ live pod log shows `mongodb://tasky:xxxxx@…` |
+| A4 | `auth` (upstream) | Empty `SECRET_KEY` → forgeable JWTs | High | **Fixed** ✅ (fail fast) | ✅ container exits "SECRET_KEY must be set" |
+| A5 | image/deps (upstream) | Go 1.19, Alpine 3.17.0 EOL, `dgrijalva/jwt-go` | High | **Fixed** ✅, CI gate | ✅ Trivy 2 CRIT/90 HIGH → 0; govulncheck 14 → 0; ✅ Inspector on the ECR image: 0 CRITICAL/HIGH/MEDIUM |
+| T1 | Tasky controllers | CodeQL `go/sql-injection` (6 alerts) | — | — | **Triaged: likely false positive.** Filter values (`email`, `:userid`) are Go `string`s, so they can't carry `$` operators |
+
+### Detection coverage at a glance
+- **Strongest native signals:** AWS Config (every infrastructure weakness, with resource IDs), GuardDuty for the public bucket, EKS audit logs for the
+  token abuse, and CloudTrail for both boundary denials and anonymous data access.
+- **Gaps observed:** Inspector misses the EOL MongoDB from a third-party repo and doesn't cover the EKS nodes (no SSM agent: `UNMANAGED_EC2_INSTANCE`).
+  GuardDuty didn't flag the cluster-admin token use. Checkov missed open SSH. No single tool connects the findings into one attack path.
+- **Unrelated finding:** GuardDuty `Policy:IAMUser/RootCredentialUsage` (2.0). The account's root user was used at 10:23 UTC. That's not from this stack.
 
 ## Detail per intentional weakness
 
@@ -54,7 +63,9 @@ Legend for "Detected by": ✅ verified in this repo/environment · ⏳ configure
   to the world, `terminate-instances` (ransom or destruction).
 - **Preventative control (implemented):** permissions boundary `wiz-exercise-workload-boundary`. The VM can still
   create VMs, as required, but only t3.micro/small/medium, only in us-east-1, only with IMDSv2. It cannot
-  write IAM, and cannot stop CloudTrail, Config, GuardDuty or flow logs.
+  write IAM. Its explicit Deny on stopping CloudTrail, Config, GuardDuty or flow logs is a backstop: in the live test
+  `stop-logging` was already denied because the role never had that permission ("no identity-based policy allows").
+  The IAM, instance-type, IMDS and region tests hit the boundary's **explicit deny**.
 - **Detection:** Config `iam-policy-no-statements-with-full-access`, CloudTrail (`RunInstances` from the
   instance role), alarm `UnauthorizedAPICalls` when the boundary denies, GuardDuty
   `UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.OutsideAWS` if the credentials are used elsewhere.

@@ -1,0 +1,530 @@
+# Raw validation output - AWS us-east-1, account 65465*******, 2026-11-28 (UTC)
+# Captured with scripts run as test-user; account ID and VM public IP masked.
+
+################ A1 identity
+arn:aws:iam::65465*******:user/test-user
+
+################ A2 subnets
+wiz-exercise-private-us-east-1a	10.0.10.0/23	us-east-1a
+wiz-exercise-private-us-east-1b	10.0.12.0/23	us-east-1b
+wiz-exercise-public-us-east-1a	10.0.0.0/24	us-east-1a
+wiz-exercise-public-us-east-1b	10.0.1.0/24	us-east-1b
+
+################ A3 route tables (0.0.0.0/0 target)
+wiz-exercise-private
+None	nat-070e65d51ca193490
+None	None
+wiz-exercise-public
+igw-0b9e652874552cad8	None
+
+################ A4 EKS cluster
+{
+    "version": "1.36",
+    "status": "ACTIVE",
+    "subnets": [
+        "subnet-04bf9306a7e947053",
+        "subnet-032bba2d7a4805160"
+    ],
+    "publicEndpoint": true,
+    "privateEndpoint": true,
+    "logging": [
+        "api",
+        "audit",
+        "authenticator"
+    ],
+    "secretsKms": [
+        "secrets"
+    ],
+    "authMode": "API"
+}
+
+################ A5 MongoDB VM
+[
+    {
+        "id": "i-0225a7dfca70350c5",
+        "type": "t3.small",
+        "subnet": "subnet-04166a8ba89676781",
+        "privateIp": "10.0.0.52",
+        "publicIp": "<vm-public-ip>",
+        "imds": "required",
+        "profile": "arn:aws:iam::65465*******:instance-profile/wiz-exercise-mongodb-profile"
+    }
+]
+
+################ B1 kubectl get nodes -o wide
+NAME                          STATUS   ROLES    AGE   VERSION               INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                        KERNEL-VERSION                            CONTAINER-RUNTIME
+ip-10-0-10-173.ec2.internal   Ready    <none>   16m   v1.36.5-eks-9adbfea   10.0.10.173   <none>        Amazon Linux 2023.12.20261118   6.18.62-127.179.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown
+ip-10-0-13-77.ec2.internal    Ready    <none>   16m   v1.36.5-eks-9adbfea   10.0.13.77    <none>        Amazon Linux 2023.12.20261118   6.18.62-127.179.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown
+
+################ B2 namespaces
+NAME              STATUS   AGE     LABELS
+default           Active   21m     kubernetes.io/metadata.name=default
+kube-node-lease   Active   21m     kubernetes.io/metadata.name=kube-node-lease
+kube-public       Active   21m     kubernetes.io/metadata.name=kube-public
+kube-system       Active   21m     kubernetes.io/metadata.name=kube-system
+tasky             Active   8m25s   app.kubernetes.io/part-of=wiz-exercise,kubernetes.io/metadata.name=tasky,pod-security.kubernetes.io/audit-version=latest,pod-security.kubernetes.io/audit=restricted,pod-security.kubernetes.io/enforce-version=latest,pod-security.kubernetes.io/enforce=baseline,pod-security.kubernetes.io/warn-version=latest,pod-security.kubernetes.io/warn=restricted
+
+################ B3 workloads
+NAME                    READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                                                                                        SELECTOR
+deployment.apps/tasky   2/2     2            2           8m20s   tasky        65465*******.dkr.ecr.us-east-1.amazonaws.com/tasky:ba9f918153bdb73ab0ad78455ca20401cb2c1ea6   app.kubernetes.io/name=tasky
+
+NAME                               DESIRED   CURRENT   READY   AGE     CONTAINERS   IMAGES                                                                                        SELECTOR
+replicaset.apps/tasky-64dd6cf866   2         2         2       8m21s   tasky        65465*******.dkr.ecr.us-east-1.amazonaws.com/tasky:ba9f918153bdb73ab0ad78455ca20401cb2c1ea6   app.kubernetes.io/name=tasky,pod-template-hash=64dd6cf866
+
+NAME                         READY   STATUS    RESTARTS   AGE     IP            NODE                          NOMINATED NODE   READINESS GATES
+pod/tasky-64dd6cf866-rg5dc   1/1     Running   0          8m21s   10.0.12.215   ip-10-0-13-77.ec2.internal    <none>           <none>
+pod/tasky-64dd6cf866-v72f6   1/1     Running   0          8m21s   10.0.11.208   ip-10-0-10-173.ec2.internal   <none>           <none>
+
+NAME            TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE     SELECTOR
+service/tasky   ClusterIP   172.20.195.84   <none>        80/TCP    8m20s   app.kubernetes.io/name=tasky
+
+NAME                              CLASS   HOSTS   ADDRESS                                                            PORTS   AGE
+ingress.networking.k8s.io/tasky   alb     *       k8s-tasky-tasky-435641182a-766536495.us-east-1.elb.amazonaws.com   80      8m18s
+
+################ B4 configmap
+data:
+  GIN_MODE: release
+kind: ConfigMap
+
+################ B5 serviceaccount
+apiVersion: v1
+automountServiceAccountToken: true
+kind: ServiceAccount
+metadata:
+  labels:
+    app.kubernetes.io/name: tasky
+  name: tasky
+  namespace: tasky
+
+################ B6 clusterrolebinding
+NAME                  ROLE                        AGE     USERS   GROUPS   SERVICEACCOUNTS
+tasky-cluster-admin   ClusterRole/cluster-admin   8m36s                    tasky/tasky
+
+################ B7 can-i as app SA
+can-i '*' '*': yes
+can-i get secrets -A: yes
+
+################ B8 env wiring
+MONGODB_URI <- secret tasky-secrets/MONGODB_URI
+SECRET_KEY <- secret tasky-secrets/SECRET_KEY
+MONGODB_URI in pod (masked): mongodb://tasky:****@10.0.0.52:27017/go-mongodb?authSource=admin
+
+################ B9 container logs
+Found 2 pods, using pod/tasky-64dd6cf866-rg5dc
+[GIN] 2026/11/28 - 10:52:27 | 200 | 30.027µs |      10.0.13.77 | GET      "/"
+[GIN] 2026/11/28 - 10:52:36 | 200 | 59.339µs |      10.0.0.205 | GET      "/"
+[GIN] 2026/11/28 - 10:52:37 | 200 | 39.513µs |      10.0.13.77 | GET      "/"
+[GIN] 2026/11/28 - 10:52:42 | 200 | 31.309µs |      10.0.1.140 | GET      "/"
+[GIN] 2026/11/28 - 10:52:45 | 200 |  36.42µs |      10.0.13.77 | GET      "/"
+[GIN] 2026/11/28 - 10:52:47 | 200 | 38.076µs |      10.0.13.77 | GET      "/"
+
+################ B10 running container filesystem + wizexercise.txt
+total 24576
+drwxr-xr-x    5 root     root            73 Nov 28 10:42 assets
+-rwxr-xr-x    1 root     root      25157792 Nov 28 10:42 tasky
+-r--r--r--    1 root     root           193 Nov 28 10:42 wizexercise.txt
+Name: Raja
+Exercise: Wiz Technical Exercise v4
+Application: Tasky (Go + MongoDB) on Amazon EKS
+Git commit: ba9f918153bdb73ab0ad78455ca20401cb2c1ea6
+Image build date (UTC): 2026-11-28T10:42:06Z
+uid=10001(tasky) gid=10001(tasky) groups=10001(tasky)
+
+################ B11 image in ECR (immutable tag, scan)
+[
+    {
+        "tags": null,
+        "pushed": "2026-11-28T10:43:51.733000+00:00",
+        "scan": null
+    },
+    {
+        "tags": null,
+        "pushed": "2026-11-28T10:43:51.721000+00:00",
+        "scan": null
+    },
+    {
+        "tags": [
+            "ba9f918153bdb73ab0ad78455ca20401cb2c1ea6"
+        ],
+        "pushed": "2026-11-28T10:43:52.104000+00:00",
+        "scan": null
+    }
+]
+
+################ B12 LB controller + ALB
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+aws-load-balancer-controller   2/2     2            2           15m
+[
+    {
+        "dns": "k8s-tasky-tasky-435641182a-766536495.us-east-1.elb.amazonaws.com",
+        "scheme": "internet-facing",
+        "state": "active",
+        "subnets": [
+            "subnet-04166a8ba89676781",
+            "subnet-096674fb4eddd1274"
+        ]
+    }
+]
+
+################ C1 end-to-end via public ALB
+Git commit: ba9f918153bdb73ab0ad78455ca20401cb2c1ea6
+Image build date (UTC): 2026-11-28T10:42:06Z
+==> waiting for http://k8s-tasky-tasky-435641182a-766536495.us-east-1.elb.amazonaws.com (new ALBs take 1-3 min to resolve and pass health checks)
+GET / -> 200
+==> end-to-end smoke test through the ALB
+signup -> create todo -> read back from MongoDB -> cleanup: OK
+
+
+################ D1 create demo data through the public ALB (user raja + 3 todos, delete 1)
+{"InsertedID":"6b0ab2dc4e0135213e7f0071"}
+{"msg":"login successful"}
+{"insertedId":"6b0ab2de4e0135213e7f0072"}
+{"insertedId":"6b0ab2df4e0135213e7f0073"}
+{"insertedId":"6b0ab2e0f4f6afa8e65ca220"}
+{"success":"todo with id : 6b0ab2e0f4f6afa8e65ca220 was deleted successfully."}
+GET /todos -> [{"ID":"6b0ab2de4e0135213e7f0072","name":"Prepare Wiz panel demo","status":"pending","user_id":"6b0ab2dc4e0135213e7f0071"},{"ID":"6b0ab2df4e0135213e7f0073","name":"Review attack path","status":"pending","user_id":"6b0ab2dc4e0135213e7f0071"}]
+
+################ D2 data in MongoDB, queried directly on the VM (admin creds from Secrets Manager)
+unauthenticated: requires authentication
+{
+	"_id" : ObjectId("6b0ab0e34e0135213e7f006f"),
+	"name" : "smoke",
+	"email" : "smoke-1795862753@example.com"
+}
+{
+	"_id" : ObjectId("6b0ab2a64e0135213e7f0070"),
+	"name" : "smoke",
+	"email" : "smoke-1795863204@example.com"
+}
+{
+	"_id" : ObjectId("6b0ab2dc4e0135213e7f0071"),
+	"name" : "raja",
+	"email" : "raja@example.com"
+}
+{
+	"_id" : ObjectId("6b0ab2de4e0135213e7f0072"),
+	"name" : "Prepare Wiz panel demo",
+	"status" : "pending",
+	"userid" : "6b0ab2dc4e0135213e7f0071"
+}
+{
+	"_id" : ObjectId("6b0ab2df4e0135213e7f0073"),
+	"name" : "Review attack path",
+	"status" : "pending",
+	"userid" : "6b0ab2dc4e0135213e7f0071"
+}
+
+################ D3 network restriction on 27017
+from the internet (this workstation) -> <vm-public-ip>:27017 : BLOCKED (timeout)
+from a pod in EKS -> 10.0.0.52:27017 : OPEN
+OPEN
+SSH from the internet -> <vm-public-ip>:22 : OPEN  [W3]
+[
+    {
+        "port": 22,
+        "cidrs": [
+            "0.0.0.0/0"
+        ],
+        "fromSG": []
+    },
+    {
+        "port": 27017,
+        "cidrs": [],
+        "fromSG": [
+            "sg-0cdabc736511e6171"
+        ]
+    }
+]
+
+################ D4 OS / DB versions [W1][W2]
+Ubuntu 20.04.6 LTS
+OpenSSH_8.2p1 Ubuntu-4ubuntu0.13, OpenSSL 1.1.1f  31 Mar 2020
+db version v4.4.29
+mongodb-org mongodb-org-database-tools-extra mongodb-org-mongos mongodb-org-server mongodb-org-shell mongodb-org-tools 
+NEXT                        LEFT     LAST PASSED UNIT               ACTIVATES           
+Sun 2026-11-29 02:04:39 UTC 15h left n/a  n/a    mongo-backup.timer mongo-backup.service
+
+################ E1 backups: anonymous LIST (no credentials) [W5]
+<Key>backups/mongodb-20261128T104253Z.archive.gz</Key>
+<Size>1351</Size>
+
+################ E2 backups: anonymous DOWNLOAD + restore-able
+HTTP 200, 1351 bytes
+/mnt/c/Users/Rajavenkatavinodhkum/AppData/Local/Temp/claude/5b18029900ed6183/00437d82-b240-46ba-b48b-17905e8c52dc/scratchpad/validate2.sh: line 33: ./A-Za-z0-9: arithmetic syntax error: operand expected (error token is "./A-Za-z0-9")
+
+################ E3 trigger an on-demand backup now (so the dump contains the demo data)
+Nov 28 10:54:59 ip-10-0-0-52 systemd[1]: Finished Dump MongoDB and upload the archive to S3.
+2026-11-28 10:42:56       1351 mongodb-20261128T104253Z.archive.gz
+2026-11-28 10:55:00       1843 mongodb-20261128T105457Z.archive.gz
+
+anonymous GET backups/mongodb-20261128T105457Z.archive.gz
+HTTP 200, 1843 bytes
+collections in dump:
+user emails in dump:
+raja@example.com
+smoke-1795862753@example.com
+smoke-1795863204@example.com
+bcrypt hashes in dump (prefix only):
+$2a$14$2572al...
+$2a$14$Y.zlVW...
+$2a$14$0lyg9L...
+
+start 2026-11-28T10:56:03Z
+
+################ F1 PREVENTATIVE: permissions boundary, executed ON THE VM with the instance-role credentials
+caller: arn:aws:sts::<acct>:assumed-role/wiz-exercise-mongodb-role/i-0225a7dfca70350c5
+$ aws ec2 run-instances --dry-run --image-id ami-0fb0b230890ccd1e6 --subnet-id subnet-04166a8ba89676781 --instance-type t3.micro --metadata-options HttpTokens=required
+    An error occurred (DryRunOperation) when calling the RunInstances operation: Request would have succeeded, but DryRun flag is set
+$ aws ec2 run-instances --dry-run --image-id ami-0fb0b230890ccd1e6 --subnet-id subnet-04166a8ba89676781 --instance-type c5.4xlarge --metadata-options HttpTokens=required
+    An error occurred (UnauthorizedOperation) when calling the RunInstances operation: You are not authorized to perform this operation
+    explicit deny in a permissions boundary: arn:aws:iam::65465*******:policy/wiz-exercise-workload-boundary
+$ aws ec2 run-instances --dry-run --image-id ami-0fb0b230890ccd1e6 --subnet-id subnet-04166a8ba89676781 --instance-type t3.micro --metadata-options HttpTokens=optional
+    An error occurred (UnauthorizedOperation) when calling the RunInstances operation: You are not authorized to perform this operation
+    explicit deny in a permissions boundary: arn:aws:iam::65465*******:policy/wiz-exercise-workload-boundary
+$ aws ec2 describe-instances --region eu-west-1 --max-items 1
+    An error occurred (UnauthorizedOperation) when calling the DescribeInstances operation: You are not authorized to perform this operation
+    explicit deny in a permissions boundary: arn:aws:iam::65465*******:policy/wiz-exercise-workload-boundary
+$ aws cloudtrail stop-logging --name wiz-exercise-trail
+    An error occurred (AccessDeniedException) when calling the StopLogging operation: User: arn:aws:sts::65465*******:assumed-role/wiz-exercise-mongodb-role/i-0225a7dfca70350c5 is not authorized to perform: cloudtrail:StopLogging on resource: arn:aws:cloudtrail:us-east-1:65465*******:trail/wiz-exercise-trail because no identity-based policy allows the cloudtrail:StopLogging action
+$ aws iam create-user --user-name backdoor-admin
+    An error occurred (AccessDenied) when calling the CreateUser operation: User: arn:aws:sts::65465*******:assumed-role/wiz-exercise-mongodb-role/i-0225a7dfca70350c5 is not authorized to perform: iam:CreateUser on resource: arn:aws:iam::65465*******:user/backdoor-admin with an explicit deny in a permissions boundary: arn:aws:iam::65465*******:policy/wiz-exercise-workload-boundary
+$ aws ec2 describe-security-groups --max-items 1 --query SecurityGroups[0].GroupId --output text
+
+################ F2 PREVENTATIVE: Pod Security Admission (baseline enforced in ns tasky)
+Error from server (Forbidden): pods "priv-test" is forbidden: violates PodSecurity "baseline:latest": privileged (container "priv-test" must not set securityContext.privileged=true)
+
+################ F3 PREVENTATIVE: account/resource settings
+EBS encryption by default: true
+{
+    "tagMutability": "IMMUTABLE",
+    "scanOnPush": true,
+    "encryption": "KMS"
+}
+plain-HTTP request to backup bucket (TLS-only policy): 403
+
+################ G1 ATTACK SIM [W6]: read the auto-mounted SA token inside the app pod and call the K8s API as cluster-admin
+GET /api/v1/namespaces/kube-system/secrets                       -> GET /api/v1/namespaces/tasky/secrets/tasky-secrets               -> GET /apis/rbac.authorization.k8s.io/v1/clusterrolebindings       -> decoded MONGODB_URI from tasky-secrets: wget: unrecognized option: ca-certificate=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+
+
+
+	-c		Continue retrieval of aborted transfer
+	-q		Quiet
+
+end 2026-11-28T10:56:34Z
+
+start 2026-11-28T10:56:54Z
+token present: <redacted JWT> (1220 bytes)
+secrets in kube-system: 3
+clusterrolebindings readable: 74
+nodes visible: 2
+stolen MONGODB_URI: mongodb://tasky:****@10.0.0.52:27017/go-mongodb?authSource=admin
+end 2026-11-28T10:56:59Z
+
+
+################################ DETECTIVE CONTROLS (collected 15+ min after the actions above)
+collected 2026-11-28T11:12:33Z
+
+################ H1 CloudTrail status
+{
+    "isLogging": true,
+    "latestDelivery": "2026-11-28T11:11:37.949000+00:00",
+    "latestCWLogs": "2026-11-28T11:12:10.668000+00:00"
+}
+{
+    "multiRegion": true,
+    "logValidation": true,
+    "kms": true
+}
+
+################ H2 CloudTrail: denied calls by the MongoDB instance role (boundary demo)
+2026-11-28T10:56:15Z CreateUser us-east-1 AccessDenied
+2026-11-28T10:56:14Z StopLogging us-east-1 AccessDenied
+2026-11-28T10:56:12Z RunInstances us-east-1 Client.UnauthorizedOperation
+2026-11-28T10:56:10Z RunInstances us-east-1 Client.UnauthorizedOperation
+2026-11-28T10:56:09Z RunInstances us-east-1 Client.DryRunOperation
+
+################ H3 CloudTrail data events: anonymous GetObject on the backup bucket
+2026-11-28T10:54:53Z ListObjects principal: ANONYMOUS src: <my-ip> 
+2026-11-28T10:55:24Z ListObjects principal: ANONYMOUS src: <my-ip> 
+2026-11-28T10:55:25Z GetObject principal: ANONYMOUS src: <my-ip> backups/mongodb-20261128T105457Z.archive.gz
+2026-11-28T10:56:30Z ListObjects principal: ANONYMOUS src: <my-ip> 
+2026-11-28T10:54:54Z GetObject principal: ANONYMOUS src: <my-ip> backups/mongodb-20261128T104253Z.archive.gz
+2026-11-28T10:54:52Z ListObjects principal: ANONYMOUS src: <my-ip> 
+
+################ H4 CloudWatch alarms
+wiz-exercise-AuditTamperAttempts	ALARM	2026-11-28T10:58:31.140000+00:00
+wiz-exercise-S3PolicyOrPABChanges	OK	2026-11-28T10:23:13.435000+00:00
+wiz-exercise-SecurityGroupChanges	OK	2026-11-28T11:02:15.310000+00:00
+wiz-exercise-UnauthorizedAPICalls	ALARM	2026-11-28T10:30:29.773000+00:00
+
+################ H5 EKS audit log: API calls made with the app ServiceAccount token
+
+################ H6 AWS Config rule compliance
+cloudtrail-enabled	COMPLIANT
+ec2-imdsv2-check	COMPLIANT
+ec2-instance-no-public-ip	NON_COMPLIANT
+eks-endpoint-no-public-access	NON_COMPLIANT
+eks-secrets-encrypted	COMPLIANT
+iam-policy-no-statements-with-admin-access	NON_COMPLIANT
+iam-policy-no-statements-with-full-access	NON_COMPLIANT
+restricted-ssh	NON_COMPLIANT
+s3-bucket-level-public-access-prohibited	NON_COMPLIANT
+s3-bucket-public-read-prohibited	NON_COMPLIANT
+securityhub-access-keys-rotated-9174ec79	COMPLIANT
+securityhub-cloud-trail-cloud-watch-logs-enabled-2d39d4b7	COMPLIANT
+securityhub-cloud-trail-encryption-enabled-861ea294	COMPLIANT
+securityhub-cloud-trail-log-file-validation-enabled-395532e3	COMPLIANT
+securityhub-ebs-snapshot-public-restorable-check-f7dec531	COMPLIANT
+securityhub-ec2-ebs-encryption-by-default-74c27535	COMPLIANT
+securityhub-ec2-imdsv2-check-ea3ada5f	COMPLIANT
+securityhub-ec2-instance-multiple-eni-check-1854fa45	NON_COMPLIANT
+securityhub-ec2-instance-no-public-ip-f4ad86b3	NON_COMPLIANT
+securityhub-ec2-paravirtual-instance-check-c2aa79dd	COMPLIANT
+securityhub-ecr-private-image-scanning-enabled-ab7001c2	COMPLIANT
+securityhub-ecr-private-lifecycle-policy-configured-949a55db	COMPLIANT
+securityhub-ecr-private-tag-immutability-enabled-1d9926e2	COMPLIANT
+securityhub-eks-cluster-log-enabled-51db9432	COMPLIANT
+securityhub-eks-cluster-supported-version-e1b79792	COMPLIANT
+securityhub-eks-endpoint-no-public-access-e00ec9a4	NON_COMPLIANT
+securityhub-emr-block-public-access-c8ce477f	COMPLIANT
+securityhub-guardduty-ec2-protection-runtime-enabled-beef314c	NON_COMPLIANT
+securityhub-guardduty-ecs-protection-runtime-enabled-b7f57fc7	NON_COMPLIANT
+securityhub-guardduty-eks-protection-audit-enabled-49221ec3	COMPLIANT
+securityhub-guardduty-eks-protection-runtime-enabled-a2a6dc79	NON_COMPLIANT
+securityhub-guardduty-enabled-centralized-3d4a09f8	COMPLIANT
+securityhub-guardduty-lambda-protection-enabled-9bb562af	COMPLIANT
+securityhub-guardduty-malware-protection-enabled-be84833f	COMPLIANT
+securityhub-guardduty-rds-protection-enabled-5c183998	COMPLIANT
+securityhub-guardduty-runtime-monitoring-enabled-e03fbc9f	NON_COMPLIANT
+securityhub-guardduty-s3-protection-enabled-6651692f	COMPLIANT
+securityhub-iam-customer-policy-blocked-kms-actions-c54a5f5e	COMPLIANT
+securityhub-iam-inline-policy-blocked-kms-actions-a58cddd9	NON_COMPLIANT
+securityhub-iam-password-policy-recommended-defaults-36cb9148	NON_COMPLIANT
+securityhub-iam-policy-no-statements-with-admin-access-1ac80301	COMPLIANT
+securityhub-iam-policy-no-statements-with-full-access-f6c42896	NON_COMPLIANT
+securityhub-iam-root-access-key-check-c37e170f	COMPLIANT
+securityhub-iam-user-unused-credentials-check-5c7f2715	COMPLIANT
+securityhub-inspector-ec2-scan-enabled-e45fda49	COMPLIANT
+securityhub-inspector-ecr-scan-enabled-9bcafbc1	COMPLIANT
+securityhub-inspector-lambda-code-scan-enabled-49c5fb9f	NON_COMPLIANT
+securityhub-inspector-lambda-standard-scan-enabled-a445cb81	NON_COMPLIANT
+securityhub-macie-status-check-66c8977c	NON_COMPLIANT
+securityhub-mfa-enabled-for-iam-console-access-2fc6816a	NON_COMPLIANT
+securityhub-multi-region-cloud-trail-enabled-6a2ed330	COMPLIANT
+securityhub-root-account-hardware-mfa-enabled-6e0b5699	NON_COMPLIANT
+securityhub-s3-account-level-public-access-blocks-periodic-b3bdf8e8	NON_COMPLIANT
+securityhub-s3-bucket-acl-prohibited-d0348cfb	COMPLIANT
+securityhub-s3-bucket-public-read-prohibited-10ea7c57	NON_COMPLIANT
+securityhub-s3-bucket-public-write-prohibited-c5be67c6	COMPLIANT
+securityhub-s3-bucket-ssl-requests-only-ea41bb14	COMPLIANT
+securityhub-secretsmanager-secret-periodic-rotation-64b77beb	COMPLIANT
+securityhub-secretsmanager-secret-unused-5c86f9d4	COMPLIANT
+securityhub-security-account-information-provided-64570511	NON_COMPLIANT
+securityhub-ssm-automation-block-public-sharing-33afa270	NON_COMPLIANT
+securityhub-ssm-automation-logging-enabled-ab96bdb0	NON_COMPLIANT
+securityhub-ssm-document-not-public-0c8a5fa1	COMPLIANT
+securityhub-vpc-default-security-group-closed-c0af615a	NON_COMPLIANT
+securityhub-vpc-endpoint-enabled-ec2-108c2c7f	NON_COMPLIANT
+securityhub-vpc-endpoint-enabled-ecr-api-69acd68b	NON_COMPLIANT
+securityhub-vpc-endpoint-enabled-ecr-dkr-46007cd0	NON_COMPLIANT
+securityhub-vpc-endpoint-enabled-ssm-862be819	NON_COMPLIANT
+securityhub-vpc-endpoint-enabled-ssm-contacts-18e2872c	NON_COMPLIANT
+securityhub-vpc-endpoint-enabled-ssm-incidents-9ec3a213	NON_COMPLIANT
+securityhub-vpc-flow-logs-enabled-467d7ded	COMPLIANT
+securityhub-vpc-sg-open-only-to-authorized-ports-d6f97596	NON_COMPLIANT
+
+################ H7 AWS Config NON_COMPLIANT resources
+s3-bucket-public-read-prohibited: wiz-exercise-mongo-backups-65465*******
+s3-bucket-level-public-access-prohibited: wiz-exercise-mongo-backups-65465*******
+restricted-ssh: sg-078b4bb1e854ecaf8
+iam-policy-no-statements-with-full-access: 3 customer-managed policies (incl. wiz-exercise-mongodb-intentionally-overpermissive)
+ec2-instance-no-public-ip: i-0225a7dfca70350c5
+eks-endpoint-no-public-access: wiz-exercise-eks
+
+################ H8 GuardDuty
+{
+    "status": "ENABLED",
+    "features": [
+        "CLOUD_TRAIL",
+        "DNS_LOGS",
+        "FLOW_LOGS",
+        "S3_DATA_EVENTS",
+        "EKS_AUDIT_LOGS",
+        "EBS_MALWARE_PROTECTION",
+        "RDS_LOGIN_EVENTS",
+        "LAMBDA_NETWORK_LOGS"
+    ]
+}
+8.0	Policy:S3/BucketAnonymousAccessGranted	AccessKey
+2.0	Policy:IAMUser/RootCredentialUsage	AccessKey
+
+################ H9 Inspector coverage + EC2 findings
+AWS_ECR_REPOSITORY	arn:aws:ecr:us-east-1:65465*******:repository/tasky	ACTIVE	SUCCESSFUL
+AWS_ECR_CONTAINER_IMAGE	arn:aws:ecr:us-east-1:65465*******:repository/tasky/sha256:a9ad6c18d6dbbcfd6eef31d85531dd7ff70f5732424bbae23e69d3049e70060e	INACTIVE	UNSUPPORTED_MEDIA_TYPE
+AWS_ECR_CONTAINER_IMAGE	arn:aws:ecr:us-east-1:65465*******:repository/tasky/sha256:c3038278af5879f90e87a7413b6a81271c714c96eaf6c42a5a0696177af5112a	ACTIVE	SUCCESSFUL
+AWS_ECR_CONTAINER_IMAGE	arn:aws:ecr:us-east-1:65465*******:repository/tasky/sha256:c71cc76e47e75f1e07a762ad1dcf1d67cf7d9190b1021352a01b979c720e8138	INACTIVE	UNSUPPORTED_MEDIA_TYPE
+AWS_EC2_INSTANCE	i-0132affaaea88679f	INACTIVE	UNMANAGED_EC2_INSTANCE
+AWS_EC2_INSTANCE	i-0225a7dfca70350c5	ACTIVE	SUCCESSFUL
+AWS_EC2_INSTANCE	i-0756f53720ede21ed	INACTIVE	UNMANAGED_EC2_INSTANCE
+
+HIGH	CVE-2026-72282	linux-image-aws	5.15.0.1084.91~20.04.1
+HIGH	CVE-2026-23462	linux-image-aws	5.15.0.1084.91~20.04.1
+CRITICAL	CVE-2026-74587	linux-image-aws	5.15.0.1084.91~20.04.1
+HIGH	CVE-2025-40277	linux-image-aws	5.15.0.1084.91~20.04.1
+HIGH	CVE-2026-63898	linux-image-aws	5.15.0.1084.91~20.04.1
+HIGH	CVE-2026-90294	linux-image-aws	5.15.0.1084.91~20.04.1
+HIGH	CVE-2026-74614	linux-image-aws	5.15.0.1084.91~20.04.1
+CRITICAL	CVE-2026-31668	linux-image-aws	5.15.0.1084.91~20.04.1
+HIGH	CVE-2025-38538	linux-image-aws	5.15.0.1084.91~20.04.1
+CRITICAL	CVE-2026-80561	linux-image-aws	5.15.0.1084.91~20.04.1
+HIGH	CVE-2026-68402	linux-image-aws	5.15.0.1084.91~20.04.1
+HIGH	CVE-2025-22004	linux-image-aws	5.15.0.1084.91~20.04.1
+
+################ H10 Security Hub
+arn:aws:securityhub:us-east-1::standards/aws-foundational-security-best-practices/v/1.0.0	READY
+CRITICAL	IAM.6	Hardware MFA should be enabled for the root user
+CRITICAL	S3.2	S3 general purpose buckets should block public read access
+CRITICAL	SSM.7	SSM documents should have the block public sharing setting enabled
+HIGH	EC2.18	Security groups should only allow unrestricted incoming traffic for authorized ports
+HIGH	EC2.2	VPC default security groups should not allow inbound or outbound traffic
+HIGH	EC2.9	EC2 instances should not have a public IPv4 address
+HIGH	EKS.1	EKS cluster endpoints should not be publicly accessible
+HIGH	GuardDuty.11	GuardDuty Runtime Monitoring should be enabled
+HIGH	GuardDuty.7	GuardDuty EKS Runtime Monitoring should be enabled
+HIGH	Inspector.3	Amazon Inspector Lambda code scanning should be enabled
+HIGH	Inspector.4	Amazon Inspector Lambda standard scanning should be enabled
+################ H5 EKS audit log: requests by system:serviceaccount:tasky:tasky (W6 simulation 10:56:54-10:56:59Z)
+status: Complete
+   {'verb': 'list', 'objectRef.resource': 'secrets', 'objectRef.namespace': 'kube-system', 'responseStatus.code': '200', 'calls': '1'}
+   {'verb': 'list', 'objectRef.resource': 'clusterrolebindings', 'responseStatus.code': '200', 'calls': '1'}
+   {'verb': 'get', 'objectRef.resource': 'secrets', 'objectRef.namespace': 'tasky', 'responseStatus.code': '200', 'calls': '1'}
+   {'verb': 'list', 'objectRef.resource': 'nodes', 'responseStatus.code': '200', 'calls': '1'}
+################ H9b Inspector: severity totals per resource
+  AWS_EC2_INSTANCE (MongoDB VM): CRITICAL 306, HIGH 1778, MEDIUM 1269 (paginated counts summed)
+  AWS_ECR_CONTAINER_IMAGE (tasky): CRITICAL 0, HIGH 0, MEDIUM 0
+################ H9c Inspector: findings on MongoDB / OpenSSH packages on the VM
+MEDIUM	CVE-2026-73282	openssh	8.2p1
+MEDIUM	CVE-2026-59995	openssh	8.2p1
+LOW	CVE-2026-35387	openssh	8.2p1
+HIGH	CVE-2026-35414	openssh	8.2p1
+HIGH	CVE-2026-35385	openssh	8.2p1
+################ GuardDuty finding detail
+[
+    {
+        "type": "Policy:IAMUser/RootCredentialUsage",
+        "sev": 2.0,
+        "title": "The API ListManagedNotificationEvents was invoked using root credentials.",
+        "resource": null,
+        "first": "2026-11-28T10:23:20.000Z",
+        "actor": "Remote IP"
+    },
+    {
+        "type": "Policy:S3/BucketAnonymousAccessGranted",
+        "sev": 8.0,
+        "title": "Amazon S3 Public Anonymous Access was granted for the S3 bucket wiz-exercise-mongo-backups-65465*******.",
+        "resource": "wiz-exercise-mongo-backups-65465*******",
+        "first": "2026-11-28T10:22:17.000Z",
+        "actor": "Remote IP"
+    }
+]
+(Security Hub also created ~300 service-managed Config rules for FSBP; INSUFFICIENT_DATA ones for unused services omitted.)

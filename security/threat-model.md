@@ -34,7 +34,8 @@ Internet ─► SSH :22 [W3] (leaked key / old OpenSSH on Ubuntu 20.04 [W1])
         ├► run-instances with the EKS node instance profile ─► join cluster as a node?  (PassRole *)
         ├► snapshot volumes + share them  ── allowed (ec2:*); detected via CloudTrail
         ├► open SGs / delete flow logs    ── SG changes alarmed; flow-log deletion BLOCKED by the boundary
-        └► stop CloudTrail / Config       ── BLOCKED by the boundary, alarm AuditTamperAttempts
+        └► stop CloudTrail / Config       ── DENIED (role has no such permission; boundary Deny is the backstop
+                                              if it is ever granted). Alarm AuditTamperAttempts fired (verified)
 ```
 
 ## Toxic combination (what a CNAPP like Wiz would correlate)

@@ -29,8 +29,14 @@ provider "aws" {
 data "aws_caller_identity" "current" {}
 
 locals {
-  account_id   = data.aws_caller_identity.current.account_id
-  repo         = "${var.github_org}/${var.github_repo}"
+  account_id = data.aws_caller_identity.current.account_id
+  # GitHub "immutable subject" claims embed the numeric owner/repo IDs
+  # (repo:<owner>@<owner_id>/<repo>@<repo_id>:...), so a deleted-and-recreated or renamed
+  # repo with the same name cannot assume these roles. Check the repo's format with:
+  #   gh api repos/<owner>/<repo>/actions/oidc/customization/sub
+  repo = (var.github_owner_id != "" && var.github_repo_id != ""
+    ? "${var.github_org}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
+  : "${var.github_org}/${var.github_repo}")
   state_bucket = "${var.project}-tfstate-${local.account_id}-${var.region}"
   oidc_url     = "token.actions.githubusercontent.com"
   oidc_arn     = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : "arn:aws:iam::${local.account_id}:oidc-provider/${local.oidc_url}"

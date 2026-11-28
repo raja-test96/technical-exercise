@@ -128,6 +128,13 @@ resource "aws_inspector2_enabler" "this" {
   count          = var.enable_inspector ? 1 : 0
   account_ids    = [local.account_id]
   resource_types = ["EC2", "ECR"]
+
+  # Disabling Inspector takes longer than the provider's 5-minute default (it timed out in a
+  # real teardown with EC2 still DISABLING), so allow more time in both directions.
+  timeouts {
+    create = "15m"
+    delete = "20m"
+  }
 }
 
 # ---------------------------------------------------------------- Security Hub (CSPM)

@@ -1,0 +1,37 @@
+# HTTPS variant of ingress.yaml (bonus: remediates finding E2). Used by scripts/deploy-app.sh
+# only when an ISSUED ACM certificate exists for APP_DOMAIN; otherwise ingress.yaml (HTTP) is used.
+#
+# Differences from ingress.yaml:
+#   - listeners 80 + 443, ACM certificate (ACM_CERT_ARN is filled in by deploy-app.sh)
+#   - HTTP -> 301 -> HTTPS redirect on the ALB
+#   - TLS 1.2/1.3-only security policy
+# The ALB DNS name keeps working, but browsers will warn (the cert is for APP_DOMAIN).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tasky
+  namespace: tasky
+  labels:
+    app.kubernetes.io/name: tasky
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/certificate-arn: ACM_CERT_ARN
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /
+    alb.ingress.kubernetes.io/load-balancer-attributes: routing.http.drop_invalid_header_fields.enabled=true
+    alb.ingress.kubernetes.io/tags: Project=wiz-exercise
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tasky
+                port:
+                  name: http

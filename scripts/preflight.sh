@@ -8,6 +8,8 @@
 #        instead of failing mid-apply with "already exists".
 #   - Account-level S3 Block Public Access that would reject the (intentionally) public backup
 #     bucket policy [W5] -> fail now with the fix, instead of failing 15 minutes into the apply.
+#   - Optional app domain (TF_VAR_app_domain): turn TLS on only if public DNS already delegates
+#     the domain to this account's Route 53 zone; otherwise stay HTTP-only and say what to set.
 #
 # In GitHub Actions the flags go to $GITHUB_ENV (picked up by later steps as TF_VAR_*);
 # locally they are printed as `export` lines:  eval "$(scripts/preflight.sh)"
@@ -63,6 +65,31 @@ if grep -q True <<<"$bpa"; then
   log "  aws s3control put-public-access-block --account-id <id> --public-access-block-configuration \\"
   log "    BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false"
   exit 1
+fi
+
+# --- Optional TLS: is the app domain delegated from the registrar to this account's zone?
+# Only then can ACM validate a certificate. Otherwise deploy HTTP-only (no error).
+DOMAIN="${TF_VAR_app_domain:-}"
+if [ -n "$DOMAIN" ]; then
+  norm() { tr 'A-Z' 'a-z' | sed 's/\.$//' | grep -v '^$' | sort -u; }
+  zone_id=$(aws route53 list-hosted-zones-by-name --dns-name "$DOMAIN" --max-items 1 \
+    --query "HostedZones[?Name=='${DOMAIN}.' && !Config.PrivateZone].Id | [0]" --output text 2>/dev/null || true)
+  if [ -z "$zone_id" ] || [ "$zone_id" = "None" ]; then
+    log "TLS off: no Route 53 zone for $DOMAIN in this account (run scripts/bootstrap.sh with APP_DOMAIN=$DOMAIN)"
+    set_var TF_VAR_enable_tls false
+  else
+    want=$(aws route53 get-hosted-zone --id "$zone_id" --query 'DelegationSet.NameServers' --output text | tr '\t' '\n' | norm)
+    have=$( { dig +short NS "$DOMAIN" @1.1.1.1; dig +short NS "$DOMAIN" @8.8.8.8; } 2>/dev/null | norm)
+    if [ -n "$have" ] && [ "$have" = "$want" ]; then
+      log "TLS on: $DOMAIN is delegated to this account's Route 53 zone"
+      set_var TF_VAR_enable_tls true
+    else
+      log "TLS off: public DNS for $DOMAIN does not (yet) point at this account's zone."
+      log "  set at GoDaddy: $(tr '\n' ' ' <<<"$want")"
+      log "  public DNS now: $(tr '\n' ' ' <<<"${have:-<nothing>}")"
+      set_var TF_VAR_enable_tls false
+    fi
+  fi
 fi
 
 log "ok"

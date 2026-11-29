@@ -39,3 +39,9 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
+
+variable "app_domain" {
+  description = "Optional application domain, e.g. todo.college (apex) or lab.todo.college (subdomain). Creates a Route 53 public hosted zone whose 4 name servers are set once at the registrar (GoDaddy). Empty = no domain, HTTP only."
+  type        = string
+  default     = ""
+}

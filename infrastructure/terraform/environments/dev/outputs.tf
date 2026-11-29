@@ -81,3 +81,15 @@ output "config_rule_names" {
 output "workload_boundary_arn" {
   value = module.security.workload_boundary_arn
 }
+
+output "tls_enabled" {
+  value = local.tls_enabled
+}
+
+output "certificate_arn" {
+  value = try(aws_acm_certificate_validation.app[0].certificate_arn, "")
+}
+
+output "app_url" {
+  value = local.tls_enabled ? "https://${var.app_domain}" : "http://<alb-hostname> (TLS off)"
+}

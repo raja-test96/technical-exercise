@@ -17,3 +17,13 @@ output "app_deploy_role_arn" {
   description = "GitHub variable AWS_APP_DEPLOY_ROLE_ARN"
   value       = aws_iam_role.app_deploy.arn
 }
+
+output "app_domain" {
+  description = "GitHub variable APP_DOMAIN (empty = HTTP only)"
+  value       = var.app_domain
+}
+
+output "app_zone_name_servers" {
+  description = "Set these at GoDaddy once per account: as the domain's nameservers (apex) or as NS records for the subdomain."
+  value       = try(aws_route53_zone.app[0].name_servers, [])
+}

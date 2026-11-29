@@ -18,6 +18,23 @@ if [ "${1:-}" != "--yes" ]; then
   [ "$ans" = "destroy" ] || { echo "aborted"; exit 1; }
 fi
 
+# Optional TLS: remove the domain's alias record first, so it never dangles at a deleted ALB.
+# (The hosted zone itself belongs to the bootstrap stack and is kept.)
+DOMAIN="${APP_DOMAIN:-${TF_VAR_app_domain:-}}"
+if [ -n "$DOMAIN" ]; then
+  ZONE_ID=$(aws route53 list-hosted-zones-by-name --dns-name "$DOMAIN" --max-items 1 \
+    --query "HostedZones[?Name=='${DOMAIN}.'].Id | [0]" --output text 2>/dev/null || true)
+  if [ -n "$ZONE_ID" ] && [ "$ZONE_ID" != "None" ]; then
+    REC=$(aws route53 list-resource-record-sets --hosted-zone-id "$ZONE_ID" \
+      --query "ResourceRecordSets[?Name=='${DOMAIN}.' && Type=='A'] | [0]" --output json)
+    if [ "$REC" != "null" ]; then
+      echo "==> deleting alias record $DOMAIN"
+      aws route53 change-resource-record-sets --hosted-zone-id "$ZONE_ID" \
+        --change-batch "{\"Changes\":[{\"Action\":\"DELETE\",\"ResourceRecordSet\":$REC}]}" >/dev/null
+    fi
+  fi
+fi
+
 if [ -n "$CLUSTER" ] && aws eks describe-cluster --region "$REGION" --name "$CLUSTER" >/dev/null 2>&1; then
   aws eks update-kubeconfig --region "$REGION" --name "$CLUSTER" >/dev/null
   echo "==> deleting ingress (releases the ALB)"

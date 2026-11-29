@@ -51,6 +51,7 @@ env:
   TF_VAR_ssh_public_key: ${{ vars.MONGO_SSH_PUBLIC_KEY }}
   TF_VAR_cluster_admin_principal_arns: ${{ vars.CLUSTER_ADMIN_PRINCIPALS_JSON || '{}' }}
   TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
+  TF_VAR_app_domain: ${{ vars.APP_DOMAIN }} # optional TLS (bootstrap app_domain); preflight decides enable_tls
 
 jobs:
   static-analysis:

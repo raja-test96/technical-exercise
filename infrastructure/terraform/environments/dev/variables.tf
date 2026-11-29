@@ -110,3 +110,15 @@ variable "enable_securityhub" {
   type        = bool
   default     = true
 }
+
+variable "app_domain" {
+  description = "Optional application domain (Route 53 zone created by the bootstrap stack), e.g. todo.college or lab.todo.college."
+  type        = string
+  default     = ""
+}
+
+variable "enable_tls" {
+  description = "Issue an ACM certificate for app_domain. scripts/preflight.sh sets it only when the registrar delegates the domain to Route 53."
+  type        = bool
+  default     = false
+}

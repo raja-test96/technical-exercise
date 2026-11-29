@@ -2,8 +2,8 @@
 # The ALB lives in the public subnets (tagged kubernetes.io/role/elb=1) and forwards straight
 # to pod IPs in the private subnets (target-type: ip).
 #
-# Note: HTTP only - there is no domain/ACM certificate in this lab. With a domain, add
-#   alb.ingress.kubernetes.io/certificate-arn + listen-ports HTTPS:443 + ssl-redirect.
+# HTTP only by default [E2]. With APP_DOMAIN set and delegated, deploy-app.sh uses
+# ingress-tls.yaml instead (HTTPS + ACM certificate + HTTP->HTTPS redirect).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

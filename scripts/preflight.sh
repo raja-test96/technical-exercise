@@ -73,7 +73,7 @@ DOMAIN="${TF_VAR_app_domain:-}"
 if [ -n "$DOMAIN" ]; then
   norm() { tr 'A-Z' 'a-z' | sed 's/\.$//' | grep -v '^$' | sort -u; }
   zone_id=$(aws route53 list-hosted-zones-by-name --dns-name "$DOMAIN" --max-items 1 \
-    --query "HostedZones[?Name=='${DOMAIN}.' && !Config.PrivateZone].Id | [0]" --output text 2>/dev/null || true)
+    --query "HostedZones[?Name=='${DOMAIN}.' && Config.PrivateZone==\`false\`].Id | [0]" --output text 2>/dev/null || true)
   if [ -z "$zone_id" ] || [ "$zone_id" = "None" ]; then
     log "TLS off: no Route 53 zone for $DOMAIN in this account (run scripts/bootstrap.sh with APP_DOMAIN=$DOMAIN)"
     set_var TF_VAR_enable_tls false

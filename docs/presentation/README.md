@@ -1,6 +1,6 @@
 # Presentation deck
 
-- **`technical-exercise-v4.pptx`**: 16 slides, 16:9, speaker notes with timings on every slide. Every number on the
+- **`technical-exercise-v4.pptx`**: 17 slides, 16:9, speaker notes with timings on every slide. Every number on the
   slides comes from [../../security/evidence/](../../security/evidence/).
 - **`build-deck.js`**: the generator (pptxgenjs). Edit it and rebuild, or edit the .pptx directly in PowerPoint.
   The deck uses theme colours and named layouts (`DARK_TITLE`, `CONTENT`), so restyling in PowerPoint works.

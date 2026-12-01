@@ -7,8 +7,8 @@ and [docs/troubleshooting.md](troubleshooting.md).
 
 **1. Walk me through a request from the browser to the database.**
 The browser hits the internet-facing ALB in the public subnets. The ALB was created by the AWS Load Balancer Controller from our `Ingress`
-(class `alb`, `target-type: ip`), so it forwards straight to the pod IPs (10.0.11.208 and 10.0.12.215, in the private subnets) with no NodePort hop. Gin
-serves the page; API calls hit MongoDB at `10.0.0.52:27017` (the VM's private IP) using `MONGODB_URI`, which is injected from the
+(class `alb`, `target-type: ip`), so it forwards straight to the pod IPs (10.0.10.x / 10.0.12.x, in the private subnets) with no NodePort hop. Gin
+serves the page; API calls hit MongoDB at `<vm-private-ip>:27017` (10.0.0.252 in the current deployment) using `MONGODB_URI`, which is injected from the
 `tasky-secrets` Secret. The MongoDB security group only admits 27017 from the EKS cluster security group. I proved that from both sides:
 it is blocked from the internet and open from a pod.
 
@@ -62,7 +62,7 @@ That's why the real fix is removing the binding, or an admission policy (Kyverno
 
 **11. A pod is in CrashLoopBackOff. How do you troubleshoot?**
 `kubectl -n tasky describe pod`, `logs --previous`, then `get events`. For this app specifically: `SECRET_KEY must be set` means the secret isn't synced;
-`error parsing uri` means a bad `MONGODB_URI`. If pods are Running but logins hang, test `nc -z 10.0.0.52 27017` from a pod. Then the SG (it must reference
+`error parsing uri` means a bad `MONGODB_URI`. If pods are Running but logins hang, test `nc -z <vm-private-ip> 27017` from a pod. Then the SG (it must reference
 the cluster SG), then `systemctl status mongod` on the VM. Full runbook in troubleshooting.md.
 
 **12. The Ingress has no ADDRESS. What do you check?**
@@ -164,3 +164,32 @@ Native tools gave me separate findings: a Config rule for SSH, Inspector CVEs fo
 and EKS audit logs for the SA token. What they don't do is **connect** them: an internet-exposed VM with EOL software, an admin-like role, holding
 sensitive data that's also in a public bucket. That's one toxic combination, and one prioritised attack path. Agentless graph-based correlation
 across cloud, Kubernetes, identity and data is that missing layer. I didn't have a Wiz tenant, so I'm not claiming specific Wiz findings.
+
+## Additions after the second deployment (2026-12-01)
+
+**31. Why add HTTPS when the brief didn't ask for it, and doesn't it hide a finding?**
+It fixes finding E2 (HTTP-only ALB) as a bonus, and it changes nothing the brief requires: W1–W6 are still there. It's
+also fail-safe: TLS only turns on when preflight sees the `lab.todo.college` delegation in public DNS. Without a domain the
+same pipeline deploys HTTP-only, exactly as described in the brief. The pieces:
+- a Route 53 zone (in the bootstrap stack, so GoDaddy is updated once per account)
+- an ACM certificate with DNS validation and automatic renewal
+- `ingress-tls.yaml` with 443, a 301 redirect and a TLS 1.2/1.3 policy
+- an alias record written by the deploy job and removed first on teardown
+
+TLS ends at the ALB, so traffic inside the VPC is HTTP. There's no HSTS or WAF yet.
+
+**32. Your alarm is red. What triggered it?**
+Before the fix, the honest answer was "us". Log delivery into the KMS-encrypted log groups calls `kms:GenerateDataKey` with
+the delivering role's credentials: the flow-logs role, the CloudTrail→CloudWatch role and the EKS service-linked role.
+Nothing allowed that, so CloudTrail logged an AccessDenied about every 5 minutes and `UnauthorizedAPICalls` stayed in
+ALARM. The logs still arrived. I found it in my own audit and added a narrow key-policy statement. The lesson: a detective
+control has to be tuned against your own baseline, or the alerts stop meaning anything.
+
+**33. How would you move this to another account, e.g. CloudLabs?**
+1. `aws configure` with the new keys.
+2. `APP_DOMAIN=cloudlabs.todo.college scripts/bootstrap.sh`. It keeps the local state per account, reuses an existing GitHub OIDC provider and rewrites the repo variables.
+3. Add 4 NS records at GoDaddy.
+4. Run the `infra` workflow and approve it. The app deploy follows by itself.
+
+Preflight handles what differs between accounts: an existing Config recorder, GuardDuty or Security Hub, and account-level
+S3 Block Public Access, which fails fast with the fix.

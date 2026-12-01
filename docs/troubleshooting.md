@@ -77,6 +77,32 @@ Real issues hit while building this lab, with how each was diagnosed and fixed, 
   (idempotent, done-marker based). Bootstrap finished in about 1 min with MongoDB 4.4.29, and the first backup landed in S3.
 - **Lesson:** offline tests prove the logic. Only a real boot proves the boot sequence.
 
+### 13. Teardown failed: "waiting for delete AWS Inspector Enabler … timeout (5m0s)"
+- **Symptom:** the `destroy` run removed 119 resources, then failed on `aws_inspector2_enabler`.
+  `batch-get-account-status` showed EC2 scanning still `DISABLING`.
+- **Cause:** turning Inspector off takes longer than the AWS provider's 5-minute default.
+- **Fix:** `timeouts { create = "15m", delete = "20m" }` on the enabler. Inspector finished disabling on its own;
+  nothing billable was left behind.
+
+### 14. TLS stayed off although the subdomain was delegated
+- **Symptom:** preflight printed `TLS off: no Route 53 zone for lab.todo.college`, but the zone existed and
+  `dig NS` returned its name servers.
+- **Diagnosis:** ran the same query by hand. `HostedZones[?Name=='lab.todo.college.' && !Config.PrivateZone]`
+  returned `None`; without the `!Config.PrivateZone` part it returned the zone.
+- **Fix:** compare explicitly, `Config.PrivateZone==\`false\``. The HTTP fallback did its job in the meantime:
+  the app deployed over HTTP with a clear log line instead of failing.
+
+### 15. `UnauthorizedAPICalls` alarm permanently in ALARM
+- **Symptom:** the alarm never returned to OK, even with nobody using the account.
+- **Diagnosis:** the metric filter matched `kms:GenerateDataKey` **AccessDenied** about every 5 minutes, from
+  `wiz-exercise-vpc-flow-logs`, `wiz-exercise-cloudtrail-to-cwl` and `AWSServiceRoleForAmazonEKS`
+  (`invokedBy` = the log-delivery service). Log delivery into the KMS-encrypted log groups calls KMS with the
+  delivering role's own credentials, and nothing allowed that. Logs still arrived, but a permanently red alarm
+  hides real events.
+- **Fix:** a key-policy statement `LogDeliveryRoles` (`kms:GenerateDataKey*` only, matched by
+  `aws:PrincipalArn` + `aws:PrincipalAccount`, so it's valid in a fresh account before the EKS service-linked role exists).
+- **Lesson:** an alarm that's always on is worse than no alarm. Tune detective controls against your own baseline.
+
 ## Runbook
 
 | Symptom | Check | Likely cause / fix |

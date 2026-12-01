@@ -2,8 +2,11 @@
 
 ## Request and data flow
 
-1. A user opens `http://<alb-dns>/`. The **ALB** (internet-facing, public subnets) forwards to the
-   **pod IPs** of the `tasky` Service (`target-type: ip`); there is no NodePort hop.
+1. A user opens `https://lab.todo.college/` (**[BONUS]**; without `APP_DOMAIN` it's `http://<alb-dns>/`).
+   GoDaddy delegates the `lab` subdomain to a Route 53 zone, whose alias record points at the **ALB**
+   (internet-facing, public subnets). Port 80 answers `301 → https`. Port 443 terminates TLS 1.2/1.3 with an
+   ACM certificate for `lab.todo.college`. The ALB forwards plain HTTP to the **pod IPs** of the `tasky`
+   Service (`target-type: ip`); there is no NodePort hop. Details: [tls.md](tls.md).
 2. The pod (private subnet, EKS managed node) handles signup/login/todos and talks to MongoDB at
    `mongodb://tasky:<pw>@<vm-private-ip>:27017/go-mongodb?authSource=admin`, injected as the
    `MONGODB_URI` environment variable from the `tasky-secrets` Kubernetes Secret.

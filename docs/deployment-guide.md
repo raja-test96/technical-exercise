@@ -27,6 +27,19 @@ finishes with `configure-github.sh --variables`, which overwrites the repository
 (`TF_STATE_BUCKET`, the three role ARNs, `CLUSTER_ADMIN_PRINCIPALS_JSON` = the caller, `MONGO_SSH_PUBLIC_KEY`)
 with this account's values.
 
+**Optional: HTTPS on a subdomain [BONUS].** Run the bootstrap with a domain instead:
+
+```bash
+APP_DOMAIN=lab.todo.college scripts/bootstrap.sh   # also creates the Route 53 zone, sets the APP_DOMAIN variable,
+                                                   # and prints the 4 name servers
+# GoDaddy → todo.college → DNS → add 4 records: Type NS, Name "lab", one per name server
+dig +short NS lab.todo.college @1.1.1.1            # wait until the 4 awsdns servers appear
+```
+
+The pipeline's preflight turns TLS on by itself once the delegation is visible: it adds the ACM certificate, then
+the app deploy switches the Ingress to HTTPS and writes the alias record. Before that, everything deploys over
+HTTP. Use a different subdomain per AWS account (e.g. `cloudlabs.todo.college`). Details: [tls.md](tls.md).
+
 ## 2. Infrastructure
 
 **Via pipeline:** push to `main`. Then `infra` → `terraform plan` → approve the `infra-production`

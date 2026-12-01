@@ -449,7 +449,7 @@ flowchart LR
 - Config: 7 NON_COMPLIANT
 - GuardDuty: `Policy:S3/BucketAnonymousAccessGranted` (8.0)
 - Security Hub: S3.2, EC2.18, EC2.9, EKS.1
-- Inspector on the VM: 306 CRITICAL / 1,778 HIGH / 1,269 MEDIUM. On the ECR image: 0
+- Inspector on the VM: 306 CRITICAL / 1,778 HIGH / 1,269 MEDIUM (306 / 1,791 / 1,278 on the 2026-12-01 deployment). On the ECR image: 0. On each EKS node (2026-12-01): 2 / 17 / 8
 - The boundary denied large instances, non-IMDSv2 launches, other regions and `iam:CreateUser`
 - The EKS audit log captured the service-account token abuse
 - 2 alarms went to ALARM

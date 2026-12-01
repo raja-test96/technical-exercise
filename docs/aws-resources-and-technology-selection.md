@@ -227,7 +227,7 @@ Each record covers: **Purpose** · **Used here** · **Why selected / problem sol
   - **Karpenter:** better autoscaling, but more parts.
   - **Self-managed ASG:** more work.
 - **Pros:** managed rolling updates. IMDS hardening stops pods from stealing the node role.
-- **Cons:** nodes are your patching responsibility (Inspector didn't cover them without SSM).
+- **Cons:** nodes are your patching responsibility. Inspector reports their CVEs (2 CRITICAL / 17 HIGH per node on 2026-12-01), but replacing them with a newer AMI is on you.
 - **Cost:** about $0.0416/h each.
 
 #### EC2: MongoDB VM `wiz-exercise-mongodb` [REQ][W1][W3][W4]

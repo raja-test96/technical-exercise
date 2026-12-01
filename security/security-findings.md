@@ -5,14 +5,14 @@ accidental application weaknesses inherited from upstream Tasky and left in plac
 and not deliberate. **Status** says what has actually been verified in this environment.
 Nothing is claimed for Wiz: no Wiz tenant was available.
 
-Legend: ✅ verified in AWS on 2026-11-28 (raw output in [evidence/aws-validation-2026-11-28.txt](evidence/aws-validation-2026-11-28.txt)) ·
+Legend: ✅ verified in AWS on 2026-11-28 (first deployment; raw output in [evidence/aws-validation-2026-11-28.txt](evidence/aws-validation-2026-11-28.txt)) and re-checked on the current deployment on 2026-12-01 ([final assessment](../docs/wiz-technical-exercise-final-assessment.md)) ·
 ✅ CI = verified in the pipeline / GitHub Security tab · ❌ = control did **not** detect it (a real gap)
 
 ## Summary
 
 | ID | Resource | Weakness | Severity | Preventative control (verified) | Detective control (verified result) |
 |---|---|---|---|---|---|
-| W1 | MongoDB VM `i-0225a7dfca70350c5` | Ubuntu 20.04.6, kernel 5.15.0-1084, OpenSSH 8.2p1 | High | — | ✅ Inspector: **306 CRITICAL / 1,778 HIGH / 1,269 MEDIUM** (kernel, OpenSSH CVE-2026-35414/35385 HIGH) |
+| W1 | MongoDB VM `wiz-exercise-mongodb` | Ubuntu 20.04.6, kernel 5.15.0-1084, OpenSSH 8.2p1 | High | — | ✅ Inspector: **306 CRITICAL / 1,778 HIGH / 1,269 MEDIUM** (2026-11-28); **306 / 1,791 / 1,278** on the current VM (2026-12-01). Kernel, OpenSSH CVE-2026-35414/35385 HIGH |
 | W2 | MongoDB on the VM | MongoDB 4.4.29 (EOL), packages held | High | — | ❌ Inspector: 0 findings on `mongodb-org` (third-party apt repo not mapped). Only CI/manual (`mongod --version`) shows it |
 | W3 | SG `wiz-exercise-mongodb-sg` | SSH 22/tcp from `0.0.0.0/0` | High | — | ✅ Config `restricted-ssh` NON_COMPLIANT (sg-078b…), ✅ Security Hub **EC2.18** HIGH, ✅ CI Trivy AWS-0107, ❌ Checkov missed it |
 | W4 | role `wiz-exercise-mongodb-role` | `ec2:*` + `iam:PassRole *` | Critical | ✅ **Permissions boundary**: c5.4xlarge, non-IMDSv2, other region, `iam:CreateUser` → *explicit deny in a permissions boundary*; t3.micro still allowed | ✅ Config `iam-policy-no-statements-with-full-access` NON_COMPLIANT, ✅ CloudTrail records each denied call by the instance role, ✅ alarms `UnauthorizedAPICalls` + `AuditTamperAttempts` → ALARM, ✅ CI Checkov CKV_AWS_107/109/110/111/356 |
@@ -31,9 +31,9 @@ Legend: ✅ verified in AWS on 2026-11-28 (raw output in [evidence/aws-validatio
 ### Detection coverage at a glance
 - **Strongest native signals:** AWS Config (every infrastructure weakness, with resource IDs), GuardDuty for the public bucket, EKS audit logs for the
   token abuse, and CloudTrail for both boundary denials and anonymous data access.
-- **Gaps observed:** Inspector misses the EOL MongoDB from a third-party repo and doesn't cover the EKS nodes (no SSM agent: `UNMANAGED_EC2_INSTANCE`).
+- **Gaps observed:** Inspector misses the EOL MongoDB from a third-party repo. (On 2026-11-28 it reported the EKS nodes as `UNMANAGED_EC2_INSTANCE`; on the 2026-12-01 deployment both nodes are covered: 2 CRITICAL / 17 HIGH / 8 MEDIUM each.)
   GuardDuty didn't flag the cluster-admin token use. Checkov missed open SSH. No single tool connects the findings into one attack path.
-- **Unrelated finding:** GuardDuty `Policy:IAMUser/RootCredentialUsage` (2.0). The account's root user was used at 10:23 UTC. That's not from this stack.
+- **Unrelated finding:** GuardDuty `Policy:IAMUser/RootCredentialUsage` (2.0). The account's root user was used at 10:23 UTC on 2026-11-28, and again on 2026-12-01 (a console session polling notifications). That's not from this stack: sign out of root and enable root MFA.
 
 ## Detail per intentional weakness
 

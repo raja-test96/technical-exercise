@@ -464,7 +464,8 @@ Gaps that were also observed:
 ## 12. Subdomain, DNS and TLS (BONUS)
 
 > **[BONUS], not required.** It remediates finding **E2 (HTTP-only ALB)**. W1–W6, the VM, MongoDB and the network are unchanged.
-> **Status:** implemented and merged (PR #7). Live HTTPS validation is still pending; results will be recorded here and in the README.
+> **Status:** live and verified 2026-12-01 (PRs #7, #8): HTTP→301, HTTPS 200, `CN=lab.todo.college` issued by Amazon,
+> TLS 1.3/1.2 only (1.1 rejected), end-to-end round trip OK. Evidence: `security/evidence/tls-validation-2026-12-01.txt`.
 
 ```mermaid
 flowchart LR

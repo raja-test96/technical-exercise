@@ -1,8 +1,14 @@
-# Optional: HTTPS on a custom domain (feature branch `feat/tls-domain`)
+# Bonus: HTTPS on a subdomain (`lab.todo.college`)
 
-**Status:** implemented for `lab.todo.college`; live validation pending. The exercise does not ask for TLS: the brief wants a public
-ALB and the misconfigurations. HTTP-only is listed as finding **E2**. This branch shows how E2 is
+**Status:** live on `https://lab.todo.college`, verified 2026-12-01 (results in the README,
+raw output in `security/evidence/tls-validation-2026-12-01.txt`). The exercise does not ask for TLS: the brief
+wants a public ALB and the misconfigurations. HTTP-only is listed as finding **E2**. This shows how E2 is
 remediated, without hiding any of the required weaknesses (W1–W6).
+
+**Real-world timing (own account):** bootstrap + GoDaddy NS records, then delegation visible at 1.1.1.1 within
+minutes. The TLS infra run took about 5 min (certificate validation ~1 min), and the app switch to HTTPS took about 8 min.
+One bug was found on the first real run: preflight's zone lookup filter returned nothing, so TLS stayed off. It
+was fixed in PR #8. The HTTP fallback worked as designed while TLS was off.
 
 ## What changes
 
@@ -71,10 +77,13 @@ negligible, the ACM public certificate is free, and the 443 listener costs nothi
 - If you move a domain's delegation away from an account while its environment runs, the next
   apply there turns TLS off and tries to delete a certificate that is still in use. Tear that environment down first.
 
-## Is it worth it?
+## How to present it
 
-Optional. It doesn't change the score on any stated requirement. It helps only as a
-"here is how I would fix E2" story. Keep `main` on HTTP, so the demo matches the brief and E2
-stays visible, and show this branch as the remediation diff:
-`https://github.com/raja-test96/technical-exercise/compare/main...feat/tls-domain`.
-Deploy it live only if you have a spare 1–2 hours before the interview to run it once end to end.
+Optional: it doesn't change the score on any stated requirement. Present it as "how I fixed E2" after the
+required walkthrough:
+- show `http://lab.todo.college` redirecting to HTTPS
+- show the certificate in the browser
+- show the Ingress diff: `kubernetes/ingress.yaml` vs `ingress-tls.yaml`
+
+E2 stays visible in the code path: with no `APP_DOMAIN` (e.g. a fresh account before delegation), the same
+pipeline deploys HTTP-only, exactly as the brief describes.

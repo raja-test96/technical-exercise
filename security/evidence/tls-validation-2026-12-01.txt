@@ -1,0 +1,64 @@
+TLS / subdomain validation - 2026-12-01 (UTC), account 65465******* (masked), us-east-1
+Collected from a workstation outside AWS (WSL, public internet) + GitHub Actions logs.
+
+== Pipeline: infra run 46704445536 (PR #8 merge), terraform apply job
+preflight: TLS on: lab.todo.college is delegated to this account's Route 53 zone
+preflight:   -> TF_VAR_enable_tls=true
+Plan: 3 to add, 0 to change, 0 to destroy.
+aws_acm_certificate.app[0]: Creation complete after 8s
+aws_route53_record.cert_validation["lab.todo.college"]: Creation complete after 1m1s
+aws_acm_certificate_validation.app[0]: Creation complete after 1s
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+
+== Pipeline: app run 46705398837 (started by the infra apply), deploy + verify
+ingress.networking.k8s.io/tasky configured
+==> pointing lab.todo.college at the ALB (Route 53 alias record)
+App: https://lab.todo.college
+Name: Raja
+GET https://lab.todo.college/ -> 200
+GET http://<alb>/ -> 301 https://k8s-tasky-tasky-435641182a-709185523.us-east-1.elb.amazonaws.com:443/
+signup -> create todo -> read back from MongoDB -> cleanup: OK
+
+== DNS (public resolver 1.1.1.1)
+$ dig +short NS lab.todo.college @1.1.1.1
+ns-1247.awsdns-27.org. ns-135.awsdns-16.com. ns-1546.awsdns-01.co.uk. ns-719.awsdns-25.net.
+$ dig +short A lab.todo.college @1.1.1.1
+32.201.171.30 54.208.89.36
+
+== HTTP -> HTTPS
+$ curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}' http://lab.todo.college/
+301 -> https://lab.todo.college:443/
+
+== HTTPS
+$ curl -s -o /dev/null -w 'HTTP %{http_code}, TLS verify=%{ssl_verify_result}' https://lab.todo.college/
+HTTP 200, TLS verify=0, 0.821344s
+
+== Certificate
+$ openssl s_client -connect lab.todo.college:443 -servername lab.todo.college | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+subject=CN=lab.todo.college
+issuer=C=US, O=Amazon, CN=Amazon RSA 2048 S25
+notBefore=Dec  1 16:36:37 2026 GMT
+notAfter=Jun 17 17:36:37 2027 GMT
+X509v3 Subject Alternative Name: DNS:lab.todo.college
+
+== Protocols
+default handshake : TLSv1.3, TLS_AES_128_GCM_SHA256
+-tls1_2           : Protocol: TLSv1.2
+-tls1_1 (client SECLEVEL=0, so the refusal comes from the server): alert protocol version
+
+== ALB listeners (aws elbv2 describe-listeners)
+443  HTTPS  ELBSecurityPolicy-TLS13-1-2-2021-06
+80   HTTP   (redirect to 443)
+
+== Ingress annotations
+listen-ports=[{"HTTP": 80}, {"HTTPS": 443}]  ssl-redirect=443  policy=ELBSecurityPolicy-TLS13-1-2-2021-06
+
+== End-to-end over HTTPS (from the workstation)
+signup ok / create ok / "tls check" read back / cleanup ok
+
+== Required exercise items unchanged
+kubectl -n tasky exec deploy/tasky -- cat /app/wizexercise.txt   -> Name: Raja
+kubectl auth can-i '*' '*' --as=system:serviceaccount:tasky:tasky -> yes          [W6]
+anonymous list of the backup bucket                               -> HTTP 200     [W5]
+MongoDB SG port 22                                                -> 0.0.0.0/0    [W3]
+MongoDB VM                                                        -> t3.small, private IP 10.0.0.252

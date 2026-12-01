@@ -1,6 +1,6 @@
 # Optional: HTTPS on a custom domain (feature branch `feat/tls-domain`)
 
-**Status:** code only, not deployed. The exercise does not ask for TLS: the brief wants a public
+**Status:** implemented for `lab.todo.college`; live validation pending. The exercise does not ask for TLS: the brief wants a public
 ALB and the misconfigurations. HTTP-only is listed as finding **E2**. This branch shows how E2 is
 remediated, without hiding any of the required weaknesses (W1–W6).
 

@@ -60,6 +60,36 @@ data "aws_iam_policy_document" "kms" {
     }
   }
 
+  # Log delivery into the KMS-encrypted log groups also calls kms:GenerateDataKey with the
+  # delivering role's own credentials (VPC flow logs role, CloudTrail -> CloudWatch Logs role,
+  # EKS service-linked role for control-plane logs). Without this, each delivery left an
+  # AccessDenied in CloudTrail every few minutes and kept the UnauthorizedAPICalls alarm red.
+  # Matched by aws:PrincipalArn (not as principals) so the policy stays valid in a fresh
+  # account where the EKS service-linked role doesn't exist yet.
+  statement {
+    sid       = "LogDeliveryRoles"
+    actions   = ["kms:GenerateDataKey*"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:PrincipalAccount"
+      values   = [local.account_id]
+    }
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values = [
+        "arn:aws:iam::${local.account_id}:role/${var.name}-vpc-flow-logs",
+        "arn:aws:iam::${local.account_id}:role/${var.name}-cloudtrail-to-cwl",
+        "arn:aws:iam::${local.account_id}:role/aws-service-role/eks.amazonaws.com/AWSServiceRoleForAmazonEKS",
+      ]
+    }
+  }
+
   statement {
     sid       = "CloudWatchAlarmsToEncryptedSNS"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey*"]

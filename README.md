@@ -102,8 +102,19 @@ It changes none of the required pieces: the VM, MongoDB, the network, the public
 the other intentional weaknesses (W1–W6) are exactly as before. It is fully optional. With no domain configured,
 or before the domain is delegated, everything deploys over HTTP exactly as the exercise asks.
 
-**Status:** implemented. Live HTTPS validation in AWS is pending (needs the GoDaddy delegation below);
-results will be recorded here.
+**Status:** live and verified on 2026-12-01 (raw output: [security/evidence/tls-validation-2026-12-01.txt](security/evidence/tls-validation-2026-12-01.txt)):
+
+| Check | Result |
+|---|---|
+| Delegation | `dig NS lab.todo.college @1.1.1.1` → the 4 Route 53 servers (`ns-*.awsdns-*`) |
+| HTTP | `http://lab.todo.college/` → **301** → `https://lab.todo.college:443/` |
+| HTTPS | `https://lab.todo.college/` → **200**, certificate chain verified (`ssl_verify_result=0`) |
+| Certificate | `CN=lab.todo.college`, SAN `lab.todo.college`, issuer **Amazon RSA 2048 S25**, valid 2026-12-01 → 2027-06-17 (ACM renews automatically) |
+| Protocols | TLS 1.3 by default, TLS 1.2 accepted, **TLS 1.1 rejected by the ALB** (`alert protocol version`) |
+| Listeners | 443 HTTPS (`ELBSecurityPolicy-TLS13-1-2-2021-06`), 80 HTTP → redirect |
+| End to end | signup → create todo → read back from MongoDB → cleanup over HTTPS: OK (pipeline and from outside AWS) |
+| Terraform | `Plan: 3 to add` (certificate, validation record, validation); nothing else changed |
+| Required items unchanged | `wizexercise.txt` = Raja, SA still cluster-admin [W6], bucket still publicly listable [W5], SSH still 0.0.0.0/0 [W3] |
 
 ### TLS architecture
 

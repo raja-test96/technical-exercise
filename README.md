@@ -95,6 +95,77 @@ scripts/teardown.sh
 
 More: [docs/demo-guide.md](docs/demo-guide.md)
 
+## Bonus: HTTPS on a subdomain (`https://lab.todo.college`)
+
+An **additional** security enhancement on top of the exercise: it remediates finding **E2 (HTTP-only ALB)**.
+It changes none of the required pieces: the VM, MongoDB, the network, the public bucket, cluster-admin and
+the other intentional weaknesses (W1–W6) are exactly as before. It is fully optional. With no domain configured,
+or before the domain is delegated, everything deploys over HTTP exactly as the exercise asks.
+
+**Status:** implemented. Live HTTPS validation in AWS is pending (needs the GoDaddy delegation below);
+results will be recorded here.
+
+### TLS architecture
+
+```
+Browser ──DNS──► lab.todo.college
+                   │  GoDaddy (todo.college): 4 NS records "lab" ──► Route 53 public hosted zone lab.todo.college
+                   │  Route 53: A (alias) lab.todo.college ──► ALB
+                   ▼
+   ALB :80  ── 301 redirect ──►  ALB :443  (ACM certificate for lab.todo.college,
+                                            policy ELBSecurityPolicy-TLS13-1-2-2021-06: TLS 1.2/1.3 only)
+                                   │ TLS terminates at the ALB
+                                   ▼
+                     Tasky pods :8080 (private subnets, HTTP inside the VPC: unchanged)
+```
+
+### Certificate configuration
+
+| Item | Setting |
+|---|---|
+| Issuer | AWS Certificate Manager (public certificate, free, auto-renewed by ACM) |
+| Name | `lab.todo.college` (single name; the ALB DNS name is not on the certificate) |
+| Validation | DNS: Terraform writes ACM's CNAME into the Route 53 zone and waits for `ISSUED` (`environments/dev/tls.tf`) |
+| Key / policy | RSA-2048, TLS 1.2 + 1.3 only on the listener |
+| Where it's used | Ingress annotation `alb.ingress.kubernetes.io/certificate-arn`, filled in by `scripts/deploy-app.sh` |
+| Gating | `scripts/preflight.sh` sets `enable_tls=true` **only** when public DNS shows the subdomain delegated to this account's zone, so ACM validation can't hang |
+
+### What was added (minimum changes)
+
+| File | Change |
+|---|---|
+| `bootstrap/main.tf` | Route 53 zone (`app_domain`), kept across teardown. Deploy role may list certificates/ALBs and change records **only in that zone** |
+| `environments/dev/tls.tf` | ACM certificate + DNS validation (created/destroyed with the environment) |
+| `kubernetes/ingress-tls.yaml` | HTTPS variant of `ingress.yaml`: listeners 80 + 443, certificate, `ssl-redirect: 443`. `ingress.yaml` itself is unchanged |
+| `scripts/deploy-app.sh` | uses `ingress-tls.yaml` when a certificate is issued, then UPSERTs the Route 53 alias record to the ALB |
+| `scripts/verify-deployment.sh` | checks `https://lab.todo.college` (certificate + hostname), the HTTP→HTTPS 301, and the end-to-end round trip |
+| `scripts/teardown.sh` | deletes the alias record before the ALB (no dangling DNS) |
+| workflows / `configure-github.sh` / `bootstrap.sh` | pass the GitHub variable `APP_DOMAIN` |
+
+### Enabling it (once per AWS account)
+
+```bash
+# 1. hosted zone + deploy-role permissions + GitHub variable APP_DOMAIN (prints 4 name servers)
+APP_DOMAIN=lab.todo.college scripts/bootstrap.sh
+# 2. GoDaddy -> todo.college -> DNS -> Add 4 records: Type NS, Name "lab", Value = each name server
+# 3. wait until public DNS shows them
+dig +short NS lab.todo.college @1.1.1.1
+# 4. deploy (approve infra-production; the app deploy follows automatically)
+gh workflow run infra.yml -R raja-test96/technical-exercise -f action=apply
+```
+
+### Verifying
+
+```bash
+curl -sI http://lab.todo.college  | head -3       # 301 -> https://lab.todo.college:443/
+curl -s -o /dev/null -w '%{http_code}\n' https://lab.todo.college/   # 200
+openssl s_client -connect lab.todo.college:443 -servername lab.todo.college </dev/null 2>/dev/null \
+  | openssl x509 -noout -subject -issuer -dates   # CN=lab.todo.college, issuer Amazon
+```
+
+In CloudLabs use another subdomain (e.g. `cloudlabs.todo.college`) so both accounts can run side by side.
+Details, apex-vs-subdomain trade-offs, time and cost: [docs/tls.md](docs/tls.md).
+
 ## Security
 
 - Intentional weaknesses and their detection: [security/security-findings.md](security/security-findings.md)

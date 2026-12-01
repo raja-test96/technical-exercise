@@ -250,6 +250,29 @@ data "aws_iam_policy_document" "app_deploy" {
       values   = ["secretsmanager.${var.region}.amazonaws.com"]
     }
   }
+  # TLS (only used when app_domain is set): find the issued certificate and the ALB, then
+  # point the domain at the ALB - record changes only inside the app's own hosted zone.
+  statement {
+    sid = "DiscoverCertZoneAndAlb"
+    actions = [
+      "acm:ListCertificates", # list-only actions: AWS supports no resource narrowing
+      "route53:ListHostedZonesByName", "elasticloadbalancing:DescribeLoadBalancers",
+    ]
+    resources = ["*"]
+  }
+  dynamic "statement" {
+    for_each = var.app_domain == "" ? [] : [1]
+    content {
+      sid       = "ManageAppAliasRecord"
+      actions   = ["route53:ChangeResourceRecordSets", "route53:ListResourceRecordSets"]
+      resources = [aws_route53_zone.app[0].arn]
+    }
+  }
+  statement {
+    sid       = "WatchDnsChange"
+    actions   = ["route53:GetChange"]
+    resources = ["arn:aws:route53:::change/*"]
+  }
 }
 
 resource "aws_iam_role" "app_deploy" {
@@ -262,4 +285,17 @@ resource "aws_iam_role_policy" "app_deploy" {
   name   = "ecr-push-eks-deploy"
   role   = aws_iam_role.app_deploy.id
   policy = data.aws_iam_policy_document.app_deploy.json
+}
+
+# ---------------------------------------------------------------- application domain (optional, TLS)
+# In the bootstrap stack on purpose: the zone, and with it its 4 name servers, survives
+# teardown.sh, so the GoDaddy delegation is a one-time step per AWS account. The certificate
+# itself is created and destroyed with the environment (environments/dev/tls.tf).
+resource "aws_route53_zone" "app" {
+  #checkov:skip=CKV2_AWS_38:DNSSEC needs a DS record at the registrar; out of scope for the lab (listed in remediation.md)
+  #checkov:skip=CKV2_AWS_39:query logging not needed for a demo zone
+  count         = var.app_domain == "" ? 0 : 1
+  name          = var.app_domain
+  comment       = "${var.project} application domain (delegated from the registrar)"
+  force_destroy = true # validation and alias records are managed by the pipelines
 }

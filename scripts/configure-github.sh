@@ -82,6 +82,13 @@ if [ "${1:-}" = "--variables" ]; then
     caller="arn:aws:iam::$acct:role/$role"
   fi
   gh variable set CLUSTER_ADMIN_PRINCIPALS_JSON -R "$REPO" -b "{\"admin\":\"$caller\"}"
+  # Optional TLS domain (bootstrap app_domain). Unset = HTTP only.
+  domain=$(terraform -chdir="$B" output -raw app_domain 2>/dev/null || true)
+  if [ -n "$domain" ]; then
+    gh variable set APP_DOMAIN -R "$REPO" -b "$domain"
+  else
+    gh variable delete APP_DOMAIN -R "$REPO" >/dev/null 2>&1 || true
+  fi
   if [ -f "$HOME/.ssh/wiz-exercise-mongo.pub" ]; then
     gh variable set MONGO_SSH_PUBLIC_KEY -R "$REPO" -b "$(cat "$HOME/.ssh/wiz-exercise-mongo.pub")"
   fi

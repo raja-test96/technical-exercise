@@ -33,6 +33,7 @@ env:
   ECR_REPOSITORY: tasky
   CLUSTER_NAME: wiz-exercise-eks
   APP_SECRET_NAME: wiz-exercise/tasky-app
+  APP_DOMAIN: ${{ vars.APP_DOMAIN }} # optional; HTTPS only once a certificate is issued for it
   IMAGE_TAG: ${{ github.sha }}
   GOVULNCHECK_VERSION: v1.10.0
   GO_VERSION: "1.27" # same toolchain as the Dockerfile builder (golang:1.27-alpine)
@@ -208,7 +209,7 @@ jobs:
         run: |
           {
             echo "## Deployed \`${IMAGE_TAG::12}\`"
-            echo "- App URL: http://$(cat .alb-hostname)"
+            echo "- App URL: $(cat .app-url)"
             echo '```'
             kubectl -n tasky get deploy,pods,svc,ingress -o wide
             echo '```'

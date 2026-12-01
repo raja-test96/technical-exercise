@@ -1,6 +1,6 @@
 // Builds docs/presentation/technical-exercise-v4.pptx (pptxgenjs, structured theme + layouts).
 //   node build-deck.js            (needs pptxgenjs; see docs/presentation/README.md)
-// Every number on the slides comes from security/evidence/*.txt / *.md captured on 2026-11-28.
+// Numbers come from security/evidence/*.txt (2026-11-28, 2026-12-01) and docs/wiz-technical-exercise-final-assessment.md.
 const pptxgen = require("pptxgenjs");
 const path = require("path");
 const { applyTheme } = require(process.env.APPLY_THEME || "/skill/scripts/apply_theme.js");
@@ -119,8 +119,8 @@ reqs.forEach(([h, b, a], i) => {
   const col = i % 3, row = Math.floor(i / 3);
   card(s, M + col * 4.1, 1.5 + row * 2.2, 3.85, 1.95, { head: h, body: b, accent: a });
 });
-s.addText([{ text: "27 / 27", options: { bold: true, color: C.accent1, fontSize: 28 } }, { text: "   checklist items verified in the deployed AWS environment (docs/requirements-checklist.md)", options: { color: C.text2, fontSize: 15 } }], T({ x: M, y: 5.95, w: W - 2 * M, h: 0.6, valign: "middle" }));
-s.addNotes("~1 min. Six areas. All 27 checklist items are verified in AWS (docs/requirements-checklist.md). Red dots are where the exercise required weaknesses; teal is controls; violet is pipelines.");
+s.addText([{ text: "0 failing", options: { bold: true, color: C.accent1, fontSize: 28 } }, { text: "   every mandatory requirement implemented and checked live (docs/wiz-technical-exercise-final-assessment.md)", options: { color: C.text2, fontSize: 15 } }], T({ x: M, y: 5.95, w: W - 2 * M, h: 0.6, valign: "middle" }));
+s.addNotes("~1 min. Six areas. Every mandatory requirement is implemented and was re-checked live in a full audit (docs/wiz-technical-exercise-final-assessment.md). Be upfront about what the audit flagged and how it was closed: the nightly backup run, and an alarm our own log delivery kept red. Red dots are where the exercise required weaknesses; teal is controls; violet is pipelines. HTTPS on lab.todo.college is a bonus, shown at the end.");
 
 // ================================================================= 3. Architecture
 pres.addSection({ title: "Build" });
@@ -149,7 +149,7 @@ s.addText("daily dump", T({ x: 9.1, y: 3.05, w: 0.85, h: 0.3, fontSize: 11, colo
 const svc = ["CloudTrail + data events", "EKS audit logs", "AWS Config (10 rules)", "GuardDuty", "Inspector", "Security Hub FSBP", "KMS · Secrets Manager · ECR"];
 s.addText("Around it", T({ x: 10.0, y: 3.75, w: 2.75, h: 0.35, fontSize: 13, bold: true, color: C.text1 }));
 s.addText(bullets(svc, 12), T({ x: 10.0, y: 4.1, w: 2.75, h: 2.4, color: C.text2 }));
-s.addNotes("~3 min. Walk the request path: Internet → ALB (created by the LB controller from the Ingress, IP targets) → pods in private subnets → MongoDB VM private IP 10.0.0.52. SG on 27017 references the EKS cluster SG only. Backups: systemd timer → S3. Point out red = required weaknesses. LIVE: VPC subnets + route tables.");
+s.addNotes("~3 min. Walk the request path: Internet → ALB (created by the LB controller from the Ingress, IP targets) → pods in private subnets → MongoDB VM private IP (10.0.0.252 in the current deployment). SG on 27017 references the EKS cluster SG only. Backups: systemd timer → S3. Point out red = required weaknesses. LIVE: VPC subnets + route tables.");
 
 // ================================================================= 4. By the numbers
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Build" });
@@ -333,7 +333,7 @@ const ch = [
   ["First boot ≠ container test", "Ubuntu's apt held the dpkg lock; MongoDB never installed. Fix: DPkg::Lock::Timeout."],
   ["Immutable OIDC subject", "GitHub embeds owner/repo IDs in sub; name-based trust failed. Fix: ID-based trust (stronger)."],
   ["CI toolchain drift", "go.mod pulled Go 1.26.0 into CI (38 vulns) vs 1.27 in the image. Fix: pin one version."],
-  ["for_each on unknown IDs", "SG ID unknown at plan time. Fix: count over a known-length list."],
+  ["An alarm we kept red ourselves", "Log delivery hit KMS AccessDenied every 5 min, so UnauthorizedAPICalls never cleared. Fix: narrow key-policy grant."],
   ["Scanner blind spots", "Checkov missed open SSH; Trivy caught it. Run two engines, gate on one."],
   ["Upstream app bugs", "Password in logs, forgeable JWTs, context leaks: found by vet/tests, fixed minimally."],
 ];
@@ -352,7 +352,7 @@ const fix = [
   ["3", "Close SSH", "SSM Session Manager (already installed and permitted)"],
   ["4", "Least-privilege VM role", "Only GetSecretValue + PutObject; keep the boundary"],
   ["5", "Upgrade OS + DB", "Ubuntu 24.04 + MongoDB 8 (or Atlas/DocumentDB), private subnet"],
-  ["6", "Guardrails at scale", "SCPs, Config auto-remediation, Kyverno, NetworkPolicy, HTTPS + WAF"],
+  ["6", "Guardrails at scale", "SCPs, Config auto-remediation, Kyverno, NetworkPolicy, WAF + HSTS (HTTPS done)"],
 ];
 fix.forEach(([n, h, b], i) => {
   const y = 1.45 + i * 0.86;
@@ -363,7 +363,30 @@ fix.forEach(([n, h, b], i) => {
 });
 s.addNotes("~2 min. Ordered by risk reduced per hour of effort (security/remediation.md). Close with where a CNAPP helps: correlating these into attack paths and prioritising #1 and #2 automatically.");
 
-// ================================================================= 16. Close
+// ================================================================= 16. Bonus: HTTPS
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Wrap-up" });
+s.addText("Bonus: HTTPS on lab.todo.college (fixes E2)", { placeholder: "title" });
+const tlsFlow = [
+  ["Browser", C.background2, C.text1],
+  ["GoDaddy\n4 NS records \"lab\"", C.background2, C.text1],
+  ["Route 53 zone\nalias A → ALB", C.background2, C.text1],
+  ["ALB :443\nACM cert, TLS 1.2/1.3\n:80 → 301", C.accent1, C.background1],
+  ["Tasky pods :8080\nprivate subnets", C.background2, C.text1],
+];
+const tfw = 2.05, tgap = 0.47;
+tlsFlow.forEach(([t, fill, color], i) => {
+  const x = M + i * (tfw + tgap);
+  box(s, x, 1.5, tfw, 1.15, t, { fill, color, size: 13, bold: i === 3 });
+  if (i < tlsFlow.length - 1) arrow(s, x + tfw + 0.05, 2.075, x + tfw + tgap - 0.05, 2.075);
+});
+card(s, M, 3.0, 3.85, 2.45, { head: "Fail-safe by design", body: "TLS turns on only when preflight sees the delegation in public DNS. Without a domain the same pipeline deploys HTTP-only, exactly as the brief describes.", accent: C.accent1 });
+card(s, M + 4.1, 3.0, 3.85, 2.45, { head: "What changed", body: "Route 53 zone (bootstrap), ACM certificate (tls.tf), ingress-tls.yaml, alias record written by the deploy job. W1–W6 untouched.", accent: C.accent4 });
+card(s, M + 8.2, 3.0, 3.85, 2.45, { head: "Verified 2026-12-01", body: "HTTP → 301 → HTTPS · HTTPS 200 · CN=lab.todo.college, issuer Amazon · TLS 1.3/1.2, 1.1 refused · end-to-end OK", accent: C.accent6 });
+s.addText("Not done: HSTS, WAF, DNSSEC · TLS ends at the ALB (HTTP inside the VPC) · cookies still lack Secure (A2)",
+  T({ x: M, y: 5.75, w: W - 2 * M, h: 0.5, fontSize: 14, color: C.accent3, valign: "middle" }));
+s.addNotes("~2 min. Present as 'how I fixed E2', after the required walkthrough. LIVE: curl -sI http://lab.todo.college (301), the certificate in the browser, then diff kubernetes/ingress.yaml kubernetes/ingress-tls.yaml. Story: the first real run left TLS off because my preflight's zone lookup filter returned nothing; the HTTP fallback kept the app up, and the fix was one line. Evidence: security/evidence/tls-validation-2026-12-01.txt.");
+
+// ================================================================= 17. Close
 s = pres.addSlide({ masterName: "DARK_TITLE", sectionTitle: "Wrap-up" });
 s.addText("Live demo and questions", { placeholder: "title" });
 s.addText("github.com/raja-test96/technical-exercise · demo-guide.md · evidence in security/evidence/", { placeholder: "body" });

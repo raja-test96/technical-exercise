@@ -9,10 +9,18 @@ REGION=$($TF output -raw region); CLUSTER=$($TF output -raw cluster_name)
 VM_IP=$($TF output -raw mongodb_public_ip); BUCKET=$($TF output -raw backup_bucket)
 aws eks update-kubeconfig --region $REGION --name $CLUSTER
 ALB=$(kubectl -n tasky get ingress tasky -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+APP=$(cat .app-url 2>/dev/null || echo https://lab.todo.college)   # [BONUS] TLS; falls back to http://$ALB without a domain
 ```
 
-**Pre-flight (T-15 min):** `kubectl get nodes` · open `http://$ALB` · SSH to the VM once (host key) ·
-Actions tab and Security tab open in the browser · AWS console tabs: Config rules, Security Hub, GuardDuty, Inspector, CloudTrail.
+**Pre-flight (T-15 min):**
+- `aws sts get-caller-identity` shows the IAM user, **not root**
+- `kubectl get nodes`
+- open `$APP`
+- SSH to the VM once (host key)
+- `systemctl list-timers mongo-backup.timer` shows a `LAST` run (environment up for more than 24 hours)
+- alarm `wiz-exercise-UnauthorizedAPICalls` is `OK`, so a red alarm during the demo means *your* action
+- Actions and Security tabs open in the browser
+- AWS console tabs: Config rules, Security Hub, GuardDuty, Inspector, CloudTrail
 
 ## 1. Infrastructure (≈3 min)
 ```bash
@@ -46,7 +54,7 @@ kubectl -n tasky exec deploy/tasky -- cat /app/wizexercise.txt
 ```
 
 ## 4. App + data in MongoDB (≈5 min)
-1. Browser `http://$ALB`: sign up, log in, add 2 todos, complete one, delete one.
+1. Browser `$APP` (`https://lab.todo.college`): sign up, log in, add 2 todos, complete one, delete one.
 2. Prove it is in the database:
 ```bash
 ssh -i ~/.ssh/wiz-exercise-mongo ubuntu@$VM_IP
@@ -66,6 +74,9 @@ ssh -i ~/.ssh/wiz-exercise-mongo ubuntu@$VM_IP
 ```bash
 # Public listing and download - no credentials  [W5]
 curl -s "https://$BUCKET.s3.amazonaws.com/?list-type=2&prefix=backups/" | grep -o '<Key>[^<]*</Key>'
+# Impact: anyone can read every user's e-mail and password hash out of the newest dump
+K=$(curl -s "https://$BUCKET.s3.amazonaws.com/?list-type=2&prefix=backups/" | grep -o '<Key>[^<]*' | sed 's/<Key>//' | sort | tail -1)
+curl -s "https://$BUCKET.s3.amazonaws.com/$K" | zcat | strings | grep -cE '\$2a\$'     # number of bcrypt hashes exposed
 # Detective: Config rules
 aws configservice describe-compliance-by-config-rule --query 'ComplianceByConfigRules[].[ConfigRuleName,Compliance.ComplianceType]' --output table
 # Detective: Security Hub / Inspector / GuardDuty
@@ -115,3 +126,14 @@ fields @timestamp, verb, objectRef.resource, objectRef.namespace
 GitHub → Actions: `infra` run (Checkov gate, plan summary, **approval** for `infra-production`), `app` run
 (Trivy gate, SBOM, deploy, verification output) → Security tab (Checkov/Trivy/CodeQL SARIF) → Settings
 (branch protection, environments, secret scanning). Optional: open a PR that downgrades `golang-jwt` to show the gate failing.
+
+## 8. Bonus: HTTPS on a subdomain (≈2 min)
+Present it as "how I fixed finding E2". It isn't part of the required build.
+```bash
+dig +short NS lab.todo.college @1.1.1.1                          # delegated to Route 53
+curl -sI http://lab.todo.college | head -3                       # 301 -> https://lab.todo.college:443/
+curl -s -o /dev/null -w '%{http_code}\n' https://lab.todo.college/   # 200
+echo | openssl s_client -connect lab.todo.college:443 -servername lab.todo.college 2>/dev/null \
+  | openssl x509 -noout -subject -issuer -dates                  # CN=lab.todo.college, issuer Amazon
+diff kubernetes/ingress.yaml kubernetes/ingress-tls.yaml          # the whole Kubernetes-side change
+```

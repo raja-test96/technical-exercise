@@ -29,7 +29,7 @@ Every **mandatory** technical requirement in the brief is implemented and was **
 | G2 | **The `UnauthorizedAPICalls` alarm is stuck in ALARM because of our own configuration.** Three AWS log-delivery identities get `kms:GenerateDataKey AccessDenied` about every 5 minutes. Logs are still delivered, but the alarm is a permanent false positive, so it can't demonstrate a real event | High (detective-control quality) | PARTIAL |
 
 Other items to settle before the interview:
-- **The brief expects Wiz CloudLabs and the "provided template".** You're on a personal account and no template was received. Confirm both with the recruiter.
+- **The brief mentions "the provided template" for the presentation.** None had been received at audit time; ask the recruiter. (Since resolved: the template was supplied, and the recruiter confirmed the demo runs from the personal AWS account.)
 - **Several documents are stale** (old resource IDs, HTTPS missing from the deck and architecture doc).
 - **Security hygiene in the account:** the root user is signed in to the console right now.
 
@@ -46,7 +46,7 @@ Other items to settle before the interview:
 | DevSecOps | 6 (+1 optional) | 6 | 0 | 0 | 0 |
 | Cloud security | 4 (+1 optional) | 3 | 1 | 0 | 0 |
 | Documentation | 14 | 5 | 9 | 0 | 0 |
-| TLS enhancement (bonus) | 7 | 7 | 0 | 0 | 0 |
+| TLS enhancement | 7 | 7 | 0 | 0 | 0 |
 | **Total** | **53** | **42** | **11** | **0** | **0** |
 
 Optional items: attack simulation (done 2026-11-28 on the previous deployment of the same code) and CI/CD security (done). Both are graded OPTIONAL, not counted.
@@ -61,7 +61,7 @@ Optional items: attack simulation (done 2026-11-28 on the previous deployment of
 - add security controls before production
 - a 45-minute presentation and demo, using "the provided template", mixing slides with a live walkthrough
 - show the infrastructure working, the approach and challenges, the weak configurations and their consequences, and the value of security tooling
-- the cloud account is expected via a Wiz CloudLabs voucher
+- the cloud account: the recruiter confirmed the personal AWS account can be used for the demo
 
 **Web app environment**
 - a containerised app whose image *you* build, exposed through a load balancer to the internet
@@ -168,7 +168,7 @@ Optional items: attack simulation (done 2026-11-28 on the previous deployment of
 | C4 | **Demonstrate** the tools and their impact | `docs/demo-guide.md` | Findings available live, **but**: `UnauthorizedAPICalls` alarm is permanently in ALARM from self-inflicted KMS denials (G2); attack-simulation evidence is from the previous deployment; `s3-bucket-level-public-access-prohibited` still `INSUFFICIENT_DATA` | demo weakened | **PARTIAL** (G2, G3) |
 | C5 | Optional: security in CI/CD | Checkov, Trivy, govulncheck, CodeQL, gitleaks, SBOM | runs green | — | OPTIONAL |
 
-### TLS enhancement (bonus)
+### TLS enhancement
 
 | ID | Check | Validation | Status |
 |---|---|---|---|
@@ -273,7 +273,7 @@ Security Hub FSBP: S3.2 FAILED CRITICAL ; S3.8, EC2.18, EC2.9, EKS.1 FAILED HIGH
 Alarms: UnauthorizedAPICalls ALARM (self-inflicted, see G2) ; AuditTamperAttempts, S3PolicyOrPABChanges, SecurityGroupChanges OK
 ```
 
-## 10. TLS bonus implementation validation
+## 10. TLS implementation validation
 
 See T1–T7 above. Raw output: `security/evidence/tls-validation-2026-12-01.txt`.
 Listener 443 `ELBSecurityPolicy-TLS13-1-2-2021-06`. TLS 1.3 by default, TLS 1.2 accepted, TLS 1.1 refused by the ALB.
@@ -286,7 +286,7 @@ Listener 443 `ELBSecurityPolicy-TLS13-1-2-2021-06`. TLS 1.3 by default, TLS 1.2 
 | Technology selection doc | every service, alternatives, pros/cons, cost | says Inspector didn't cover nodes ("without SSM"); **Inspector now covers both nodes** | PARTIAL |
 | README.md | overview, layout, quick start, proof commands, TLS | none found | PASS |
 | Architecture diagrams (`docs/architecture.md`) | architecture | **no HTTPS/Route 53/ACM** | PARTIAL |
-| Terraform deployment guide (`docs/deployment-guide.md`) | bootstrap, infra, app, teardown, CloudLabs | **no `APP_DOMAIN`/TLS steps** (they're in README and `tls.md`) | PARTIAL |
+| Terraform deployment guide (`docs/deployment-guide.md`) | bootstrap, infra, app, teardown | **no `APP_DOMAIN`/TLS steps** (they're in README and `tls.md`) | PARTIAL |
 | Kubernetes deployment guide | deployment-guide §3 + end-to-end §6 | none found | PASS |
 | Security findings + remediation | W1–W6, E1–E3, A1–A5 | cites **previous deployment** IDs (`i-0225a7…`) and counts; claims Inspector doesn't cover nodes | PARTIAL |
 | CI/CD documentation | end-to-end §10, workflow headers | none found | PASS |
@@ -306,7 +306,7 @@ Listener 443 `ELBSecurityPolicy-TLS13-1-2-2021-06`. TLS 1.3 by default, TLS 1.2 
 | **G1** | Daily backup schedule never observed; the only backup predates the app data | The brief says "automatically backed up **on a daily basis**". The panel will open the public bucket and expect to see *data* in the dump | (a) **No cost:** keep the environment up past 2026-12-02 02:05 UTC, then verify `LAST` and the new S3 object. Or (b) **now:** `sudo systemctl start mongo-backup.service` on the VM (one S3 object, ~1 KB) to prove the systemd path and a dump with data; the nightly run still needs (a) | (b) yes, it writes to the environment |
 | **G2** | `UnauthorizedAPICalls` alarm permanently in ALARM: `kms:GenerateDataKey` AccessDenied for `wiz-exercise-vpc-flow-logs`, `wiz-exercise-cloudtrail-to-cwl` and `AWSServiceRoleForAmazonEKS` about every 5 minutes. Logs still arrive | A detective control that's always red has no signal. If the panel asks "what triggered this alarm?", the honest answer today is "our own misconfiguration" | Add KMS key-policy statements allowing those principals `kms:GenerateDataKey*`/`Decrypt` scoped with `kms:ViaService = logs.us-east-1.amazonaws.com` (`modules/security/kms.tf`). One Terraform apply, no new billable resources. Then confirm the alarm returns to OK | **yes**, infra change |
 | G3 | Attack simulations not re-run on the current deployment | Evidence for "demonstrate impact" comes from the 11-28 deployment | Re-run the safe simulations from `demo-guide.md`: denied API calls from the VM, SA-token reads, anonymous download. They generate findings and alarms, not changes | yes (it acts on the account) |
-| G4 | Personal account instead of Wiz CloudLabs | The brief says the recruiter provides a CloudLabs voucher; the panel may expect that account | Confirm with the recruiter. If needed, follow `docs/deployment-guide.md` "Moving to CloudLabs" (~45–60 min + a GoDaddy NS record for a second subdomain) | your decision |
+| G4 | Which AWS account the demo should run from | The panel may expect a specific account | Ask the recruiter | your decision |
 | G5 | "Provided template" for the presentation not used | The brief says "leveraging the provided template" | Ask the recruiter for it. If none exists, say so up front. Add a TLS slide and update slide 15 | — |
 | G6 | Stale documents (see §11) | Panel members may read the repo; wrong IDs or claims hurt credibility | Docs-only PR: refresh IDs/counts, Inspector node coverage, TLS in architecture, deployment guide, demo guide, deck and Q&A; add 3 troubleshooting entries | no |
 | G7 | Root user signed in to the console now (GuardDuty `RootCredentialUsage`; root MFA controls NON_COMPLIANT in Security Hub) | Real account-hygiene risk, and visible in your own findings if you show GuardDuty | Sign out of root, use the IAM user, enable MFA on root and on `test-user` | your action |
@@ -323,13 +323,15 @@ The tables above record the audit **as found** on 2026-12-01. Fixes approved aft
 |---|---|---|---|
 | G1 | 2026-12-01 18:23 UTC: `systemctl start mongo-backup.service` on the VM (the same unit the timer triggers) | `Result=success`; `mongodb-20261201T182338Z.archive.gz` (2,084 bytes) uploaded; anonymous list + download of it work; the dump contains 5 user e-mails and their bcrypt hashes. **Scheduled run:** timer LAST `Wed 2026-12-02 02:05:14 UTC`; journal `uploaded …/backups/mongodb-20261202T020514Z.archive.gz (2219 bytes)`; an anonymous listing shows all 3 backups; NEXT 2026-12-03 02:02:30 UTC | ✅ resolved 2026-12-02 ([evidence](../security/evidence/g1-g2-verification-2026-12-02.txt)) |
 | G2 | PR #10: KMS key-policy statement `LogDeliveryRoles` (`kms:GenerateDataKey*` for the flow-logs, CloudTrail→CWL and EKS service-linked roles, matched by `aws:PrincipalArn`). Applied 2026-12-01 18:44 UTC: `0 added, 1 changed` (only the key policy) | `UnauthorizedAPICalls` back to **OK at 18:58:10 UTC** and still OK on 2026-12-02 04:17 UTC; **0** KMS AccessDenied and **0** AccessDenied/Unauthorized events of any kind since the apply; W4 policy unchanged | ✅ resolved 2026-12-01 ([evidence](../security/evidence/g1-g2-verification-2026-12-02.txt)) |
-| G6 | Docs PR: security-findings (current IDs and counts, Inspector node coverage, root usage), interview-qa (IDs + 3 new questions), technology-selection, end-to-end (current counts), architecture (HTTPS), deployment guide (`APP_DOMAIN` step), demo guide (HTTPS, dump impact, pre-flight checks), troubleshooting (#13–#15), requirements checklist (refreshed, honest ⏳ for V6/C4/P1, bonus table), deck (17 slides: bonus HTTPS slide, alarm lesson, slide 2 and 15 updated; validated and visually checked) | done | ✅ |
+| G6 | Docs PR: security-findings (current IDs and counts, Inspector node coverage, root usage), interview-qa (IDs + 3 new questions), technology-selection, end-to-end (current counts), architecture (HTTPS), deployment guide (`APP_DOMAIN` step), demo guide (HTTPS, dump impact, pre-flight checks), troubleshooting (#13–#15), requirements checklist (refreshed, honest ⏳ for V6/C4/P1, enhancements table), deck (17 slides: HTTPS slide, alarm lesson, slide 2 and 15 updated; validated and visually checked) | done | ✅ |
 | G3 | 2026-12-02 08:08–08:10 UTC: anonymous backup read (W5); SA-token reads of kube-system and `tasky` secrets (W6); from the VM, dry-run t3.micro plus c5.4xlarge, non-IMDSv2, `create-user` and `stop-logging` (W4) | W5: 8 bcrypt hashes readable without credentials. W6: 5 EKS audit entries for `system:serviceaccount:tasky:tasky` (`list secrets` → 200). W4: t3.micro would succeed, the rest hit the boundary's explicit deny or AccessDenied; CloudTrail has StopLogging + CreateUser AccessDenied; `AuditTamperAttempts` → ALARM 08:11:41. Note: `UnauthorizedAPICalls` also fires on console browsing (Billing, Organizations, Resource Explorer AccessDenied), and EC2 dry-run denials aren't delivered to CloudTrail | ✅ resolved 2026-12-02 ([evidence](../security/evidence/g3-attack-simulation-2026-12-02.txt)) |
-| G4, G5, G7 | Recruiter questions (CloudLabs, template); root sign-out + MFA | your actions | open |
+| G4 | Asked the recruiter which AWS account to demo from | The personal AWS account is fine | ✅ resolved 2026-12-02 |
+| G5 | Asked the recruiter for the presentation template | Template supplied (Wiz Support Technical Exercise v3.0); an 8-slide deck was built on it and kept outside this public repo | ✅ resolved 2026-12-02 |
+| G7 | Root sign-out + MFA | your action | open |
 
 ## 13. Recommended fixes (order)
 
-1. **Today, no approval needed:** G7 (root sign-out and MFA), G5 (ask the recruiter about the template and CloudLabs).
+1. **Today, no approval needed:** G7 (root sign-out and MFA), G5 (ask the recruiter about the template).
 2. **With your approval:** G2 (KMS key policy, one apply), then G1(b) (manual backup run), then G3 (re-run the simulations and save the evidence).
 3. **Tonight, no cost:** keep the environment up past 02:05 UTC, then verify the scheduled backup (G1a).
 4. **Docs-only PR:** G6 plus an updated requirements checklist, then regenerate the deck with a TLS slide.
@@ -357,11 +359,11 @@ passwords were read on the VM itself and never left it). Earlier dated evidence:
 - the permissions boundary and other preventative controls
 - Config, GuardDuty, Inspector, Security Hub and alarms
 - portability scripts
-- the TLS bonus
+- HTTPS on `lab.todo.college`
 - two in-depth technical documents
 
-**Outstanding:** G4/G5 (confirm with the recruiter), G7 (hygiene).
-G1, G2, G3 and G6 are resolved (see the resolution log in §12).
+**Outstanding:** G7 (hygiene).
+G1–G6 are resolved (see the resolution log in §12).
 
 ### Commands to demonstrate
 
@@ -421,7 +423,6 @@ the public EKS endpoint (E1); ACM + Route 53 subdomain delegation; and the nativ
 - PR reviews bypassed with `--admin`
 - the alarm noise (G2)
 - the backup schedule not yet observed (G1)
-- deploying to a personal account instead of CloudLabs
 - TLS ending at the ALB, so traffic inside the VPC is plain HTTP
 - no NetworkPolicies
 - no WAF/HSTS
@@ -444,7 +445,7 @@ the public EKS endpoint (E1); ACM + Route 53 subdomain delegation; and the nativ
 
 | Min | Segment | Show |
 |---|---|---|
-| 0–3 | Intro, scope, what's required vs bonus | Slide 1–2 |
+| 0–3 | Intro, scope, what's required vs added | Slide 1–2 |
 | 3–8 | Architecture and request flow | Diagram; `https://lab.todo.college` |
 | 8–14 | App + data in DB | Add a todo → SSH → `db.todos.find()` |
 | 14–20 | Kubernetes requirements | nodes (private IPs), env var, `wizexercise.txt` (Dockerfile + `kubectl exec`), cluster-admin `can-i` |
@@ -452,7 +453,7 @@ the public EKS endpoint (E1); ACM + Route 53 subdomain delegation; and the nativ
 | 25–31 | Pipelines + repo controls | a run: Checkov/Trivy gates, approval, OIDC roles; branch protection; Security tab |
 | 31–38 | Cloud controls + impact | CloudTrail event of a boundary deny; Config NON_COMPLIANT; GuardDuty S3 finding; Inspector 306 critical; Security Hub; EKS audit log of the SA token use |
 | 38–41 | Toxic combination / attack path; native-tool gaps → CNAPP value | threat-model slide |
-| 41–43 | Bonus: TLS (E2 fixed), portability | `curl -I http://…` → 301; certificate |
+| 41–43 | HTTPS (E2 fixed) | `curl -I http://…` → 301; certificate |
 | 43–45 | Challenges and lessons (12+ real issues), what I'd do next | troubleshooting slide |
 
 **Before the call:**

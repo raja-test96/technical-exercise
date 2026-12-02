@@ -168,7 +168,7 @@ across cloud, Kubernetes, identity and data is that missing layer. I didn't have
 ## Additions after the second deployment (2026-12-01)
 
 **31. Why add HTTPS when the brief didn't ask for it, and doesn't it hide a finding?**
-It fixes finding E2 (HTTP-only ALB) as a bonus, and it changes nothing the brief requires: W1–W6 are still there. It's
+It fixes finding E2 (HTTP-only ALB), and it changes nothing the brief requires: W1–W6 are still there. It's
 also fail-safe: TLS only turns on when preflight sees the `lab.todo.college` delegation in public DNS. Without a domain the
 same pipeline deploys HTTP-only, exactly as described in the brief. The pieces:
 - a Route 53 zone (in the bootstrap stack, so GoDaddy is updated once per account)
@@ -185,9 +185,9 @@ Nothing allowed that, so CloudTrail logged an AccessDenied about every 5 minutes
 ALARM. The logs still arrived. I found it in my own audit and added a narrow key-policy statement. The lesson: a detective
 control has to be tuned against your own baseline, or the alerts stop meaning anything.
 
-**33. How would you move this to another account, e.g. CloudLabs?**
+**33. How would you move this to another AWS account?**
 1. `aws configure` with the new keys.
-2. `APP_DOMAIN=cloudlabs.todo.college scripts/bootstrap.sh`. It keeps the local state per account, reuses an existing GitHub OIDC provider and rewrites the repo variables.
+2. `APP_DOMAIN=<subdomain>.todo.college scripts/bootstrap.sh`. It keeps the local state per account, reuses an existing GitHub OIDC provider and rewrites the repo variables.
 3. Add 4 NS records at GoDaddy.
 4. Run the `infra` workflow and approve it. The app deploy follows by itself.
 

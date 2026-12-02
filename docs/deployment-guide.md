@@ -27,7 +27,7 @@ finishes with `configure-github.sh --variables`, which overwrites the repository
 (`TF_STATE_BUCKET`, the three role ARNs, `CLUSTER_ADMIN_PRINCIPALS_JSON` = the caller, `MONGO_SSH_PUBLIC_KEY`)
 with this account's values.
 
-**Optional: HTTPS on a subdomain [BONUS].** Run the bootstrap with a domain instead:
+**Optional: HTTPS on a subdomain.** Run the bootstrap with a domain instead:
 
 ```bash
 APP_DOMAIN=lab.todo.college scripts/bootstrap.sh   # also creates the Route 53 zone, sets the APP_DOMAIN variable,
@@ -38,7 +38,7 @@ dig +short NS lab.todo.college @1.1.1.1            # wait until the 4 awsdns ser
 
 The pipeline's preflight turns TLS on by itself once the delegation is visible: it adds the ACM certificate, then
 the app deploy switches the Ingress to HTTPS and writes the alias record. Before that, everything deploys over
-HTTP. Use a different subdomain per AWS account (e.g. `cloudlabs.todo.college`). Details: [tls.md](tls.md).
+HTTP. Details: [tls.md](tls.md).
 
 ## 2. Infrastructure
 
@@ -93,14 +93,14 @@ after emptying the state bucket (it has `prevent_destroy`).
 
 Note: `aws_ebs_encryption_by_default` is an account/region setting. Destroying the stack turns it off again.
 
-## Moving to the Wiz CloudLabs account (or any other account)
+## Deploying to a different AWS account
 
 Nothing in the code is account-specific: names derive from the account ID, and the pipelines read
 everything account-specific from repository variables that `bootstrap.sh` rewrites.
 
 1. Tear down the current environment first (`scripts/teardown.sh`) if you no longer need it. Both
    accounts share one set of repository variables, so the pipelines can target only one account at a time.
-2. `aws configure` with the CloudLabs keys, then `aws sts get-caller-identity`.
+2. `aws configure` with the other account's keys, then `aws sts get-caller-identity`.
 3. `scripts/bootstrap.sh` (answer `y` after checking the masked account ID).
 4. Actions → `infra` → Run workflow → `apply` → approve `infra-production`. The `app` workflow then
    starts by itself and deploys the application.

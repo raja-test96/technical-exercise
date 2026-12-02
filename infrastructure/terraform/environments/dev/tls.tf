@@ -1,4 +1,4 @@
-# Optional HTTPS for the application (bonus: remediates finding E2 "HTTP-only ALB").
+# Optional HTTPS for the application (remediates finding E2 "HTTP-only ALB").
 #
 #   app_domain : the domain whose Route 53 zone the bootstrap stack created (GitHub variable APP_DOMAIN)
 #   enable_tls : set to true by scripts/preflight.sh ONLY once public DNS shows that GoDaddy

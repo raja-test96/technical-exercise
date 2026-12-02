@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of a new AWS account for this repo (own account, Wiz CloudLabs, ...).
+# One-time setup of a new AWS account for this repo.
 # Run locally with admin credentials for the TARGET account, then push/trigger the pipelines.
 #
 #   aws sts get-caller-identity          # make sure these are the right keys

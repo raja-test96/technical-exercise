@@ -1,4 +1,4 @@
-# HTTPS variant of ingress.yaml (bonus: remediates finding E2). Used by scripts/deploy-app.sh
+# HTTPS variant of ingress.yaml (remediates finding E2). Used by scripts/deploy-app.sh
 # only when an ISSUED ACM certificate exists for APP_DOMAIN; otherwise ingress.yaml (HTTP) is used.
 #
 # Differences from ingress.yaml:

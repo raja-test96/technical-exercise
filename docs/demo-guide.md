@@ -9,7 +9,7 @@ REGION=$($TF output -raw region); CLUSTER=$($TF output -raw cluster_name)
 VM_IP=$($TF output -raw mongodb_public_ip); BUCKET=$($TF output -raw backup_bucket)
 aws eks update-kubeconfig --region $REGION --name $CLUSTER
 ALB=$(kubectl -n tasky get ingress tasky -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-APP=$(cat .app-url 2>/dev/null || echo https://lab.todo.college)   # [BONUS] TLS; falls back to http://$ALB without a domain
+APP=$(cat .app-url 2>/dev/null || echo https://lab.todo.college)   # HTTPS; falls back to http://$ALB without a domain
 ```
 
 **Pre-flight (T-15 min):**
@@ -130,7 +130,7 @@ GitHub → Actions: `infra` run (Checkov gate, plan summary, **approval** for `i
 (Trivy gate, SBOM, deploy, verification output) → Security tab (Checkov/Trivy/CodeQL SARIF) → Settings
 (branch protection, environments, secret scanning). Optional: open a PR that downgrades `golang-jwt` to show the gate failing.
 
-## 8. Bonus: HTTPS on a subdomain (≈2 min)
+## 8. HTTPS on a subdomain (≈2 min)
 Present it as "how I fixed finding E2". It isn't part of the required build.
 ```bash
 dig +short NS lab.todo.college @1.1.1.1                          # delegated to Route 53

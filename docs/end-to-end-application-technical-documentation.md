@@ -9,7 +9,6 @@ Companion document (why each service was chosen): [aws-resources-and-technology-
 |---|---|
 | **[REQ]** | Required by the Wiz Technical Exercise v4 |
 | **[Wn]** | An **intentional** weakness the exercise asks for (W1–W6). Kept on purpose, detected by the controls in §11 |
-| **[BONUS]** | Added on top of the exercise (subdomain HTTPS, portability, extra hardening). Not required |
 
 Region `us-east-1`. Resource prefix `wiz-exercise`. Account IDs are shown as `<acct>`.
 
@@ -27,7 +26,7 @@ Region `us-east-1`. Resource prefix `wiz-exercise`. Account IDs are shown as `<a
 9. [Terraform](#9-terraform)
 10. [Repository and CI/CD pipelines](#10-repository-and-cicd-pipelines)
 11. [Security scanning and cloud-native controls](#11-security-scanning-and-cloud-native-controls)
-12. [Subdomain, DNS and TLS (BONUS)](#12-subdomain-dns-and-tls-bonus)
+12. [Subdomain, DNS and TLS](#12-subdomain-dns-and-tls)
 13. [Deployment, validation, monitoring, troubleshooting](#13-deployment-validation-monitoring-troubleshooting)
 14. [Complete execution flow (commands)](#14-complete-execution-flow-commands)
 
@@ -58,8 +57,8 @@ flowchart LR
     ecr[(ECR: tasky)]
     s3b[(S3 backups<br/>public read + list W5)]
     sm[(Secrets Manager)]
-    r53[(Route 53 zone<br/>lab.todo.college BONUS)]
-    acm[(ACM certificate BONUS)]
+    r53[(Route 53 zone<br/>lab.todo.college)]
+    acm[(ACM certificate)]
     secsvc[CloudTrail · Config · GuardDuty<br/>Inspector · Security Hub · CloudWatch]
   end
   user -- HTTP 80 / HTTPS 443 --> alb
@@ -89,7 +88,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   participant B as Browser
-  participant D as DNS (Route 53, BONUS)
+  participant D as DNS (Route 53)
   participant A as ALB (public subnets)
   participant P as Tasky pod :8080 (private subnet)
   participant M as MongoDB VM :27017
@@ -107,7 +106,7 @@ sequenceDiagram
 ```
 
 **Step by step:**
-1. **Name resolution.** Without TLS, users open the ALB DNS name (`k8s-tasky-tasky-….elb.amazonaws.com`). With the **[BONUS]** subdomain, `lab.todo.college` resolves through GoDaddy's NS delegation to the Route 53 zone, whose alias `A` record points at the ALB.
+1. **Name resolution.** Without TLS, users open the ALB DNS name (`k8s-tasky-tasky-….elb.amazonaws.com`). With the subdomain, `lab.todo.college` resolves through GoDaddy's NS delegation to the Route 53 zone, whose alias `A` record points at the ALB.
 2. **Load balancer.** The ALB has listeners on **80**, plus **443** with TLS. With TLS on, port 80 only answers `301 → https`. The ALB drops invalid header fields.
 3. **To the pod.** The ALB sends traffic straight to **pod IPs** (`target-type: ip`), not to node ports. The AWS Load Balancer Controller keeps the target group in sync with the pod endpoints, and health checks hit `GET /`.
 4. **In the app.** Gin (Go) serves the HTML page and these JSON APIs (`application/tasky/main.go`):
@@ -142,7 +141,7 @@ sequenceDiagram
 | KMS | `alias/wiz-exercise`: one customer key for EKS Secrets, logs, CloudTrail, Secrets Manager, ECR | `modules/security/kms.tf` |
 | Audit, detection | CloudTrail, Config (10 rules), GuardDuty, Inspector, Security Hub, 4 CloudWatch alarms, SNS, VPC flow logs | `modules/security`, `modules/network` |
 | Pipeline identity | bootstrap: state bucket `wiz-exercise-tfstate-<acct>-us-east-1`, GitHub OIDC provider, roles `wiz-exercise-gha-{infra-plan,infra-apply,app-deploy}` | `bootstrap/` |
-| **[BONUS]** DNS, TLS | Route 53 zone `lab.todo.college` (bootstrap), ACM certificate (dev `tls.tf`) | §12 |
+| DNS, TLS | Route 53 zone `lab.todo.college` (bootstrap), ACM certificate (dev `tls.tf`) | §12 |
 
 ---
 
@@ -250,7 +249,7 @@ flowchart TB
 | `kubernetes/deployment.yaml` | 2 replicas, rolling update (`maxUnavailable 0`), spread across nodes. `runAsNonRoot` 10001, seccomp RuntimeDefault, read-only root FS, all capabilities dropped. Requests 100m/64Mi, limits 1 CPU/256Mi. Readiness and liveness probes on `/`. **`MONGODB_URI` from the Secret** [REQ] |
 | `kubernetes/service.yaml` | ClusterIP, port 80 → named port `http` (8080). Not exposed directly |
 | `kubernetes/ingress.yaml` | class `alb`, `internet-facing`, `target-type: ip`, HTTP 80 [REQ] |
-| `kubernetes/ingress-tls.yaml` **[BONUS]** | the same plus 443, ACM certificate, `ssl-redirect: 443`, TLS 1.2/1.3 policy |
+| `kubernetes/ingress-tls.yaml` | the same plus 443, ACM certificate, `ssl-redirect: 443`, TLS 1.2/1.3 policy |
 
 **Access to the cluster.** The authentication mode is **API** (EKS access entries, not the old `aws-auth` ConfigMap). The creator gets **no** automatic admin. Admins are listed explicitly:
 - the two GitHub roles (`gha-infra-apply`, `gha-app-deploy`)
@@ -331,10 +330,10 @@ Anyone can run `curl "https://wiz-exercise-mongo-backups-<acct>.s3.amazonaws.com
 ```
 infrastructure/terraform/
 ├── bootstrap/                 # once per account, local state (workspace per account)
-│   └── main.tf                # state bucket, GitHub OIDC provider, 3 pipeline roles, [BONUS] Route 53 zone
+│   └── main.tf                # state bucket, GitHub OIDC provider, 3 pipeline roles, Route 53 zone
 ├── environments/dev/          # the environment (remote state in S3)
 │   ├── main.tf                # wires the modules, Secrets Manager, cluster admins
-│   ├── tls.tf                 # [BONUS] ACM certificate + DNS validation
+│   ├── tls.tf                 # ACM certificate + DNS validation
 │   ├── variables.tf · outputs.tf · versions.tf · terraform.tfvars
 └── modules/
     ├── network/  eks/  mongodb-vm/  backup-bucket/  ecr/  security/
@@ -347,7 +346,7 @@ infrastructure/terraform/
 | Inputs | Defaults in `terraform.tfvars`. Account-specific values come from GitHub variables as `TF_VAR_*`: SSH public key, cluster admins, alert email, `APP_DOMAIN` |
 | Default tags | Every resource is tagged `Project=wiz-exercise` |
 | Intentional weaknesses | Marked in code with `INTENTIONAL WEAKNESS [Wn]` and explained `#checkov:skip` comments |
-| Portability **[BONUS]** | `scripts/preflight.sh` (before each plan and apply) reuses an existing Config recorder, skips GuardDuty and Security Hub if they're already on, fails fast on account-level S3 Block Public Access, and decides `enable_tls` |
+| Portability | `scripts/preflight.sh` (before each plan and apply) reuses an existing Config recorder, skips GuardDuty and Security Hub if they're already on, fails fast on account-level S3 Block Public Access, and decides `enable_tls` |
 
 **Provisioning order** (Terraform works it out from the dependencies):
 
@@ -355,7 +354,7 @@ infrastructure/terraform/
 KMS key ─► network ─► EKS cluster ─► add-ons (vpc-cni, kube-proxy, pod-identity) ─► node group ─► coredns
         ─► secrets ─► MongoDB VM (needs the EKS cluster SG + secrets)
         ─► backup bucket, ECR, CloudTrail, Config, GuardDuty, Inspector, Security Hub, alarms
-        ─► [BONUS] ACM certificate + validation records (only when TLS is on)
+        ─► ACM certificate + validation records (only when TLS is on)
 ```
 
 After `terraform apply`, `scripts/install-platform.sh` installs the AWS Load Balancer Controller with Helm.
@@ -380,7 +379,7 @@ docs/  security/       documentation, findings, threat model, evidence
 |---|---|---|
 | `wiz-exercise-gha-infra-plan` | PRs and `main` of this repo | ReadOnlyAccess + state bucket |
 | `wiz-exercise-gha-infra-apply` | only jobs in environment **`infra-production`** (needs your approval) | AdministratorAccess |
-| `wiz-exercise-gha-app-deploy` | only environment **`app-production`** (main only) | push to ECR `tasky`, describe one cluster, read one secret, **[BONUS]** DNS records in one zone |
+| `wiz-exercise-gha-app-deploy` | only environment **`app-production`** (main only) | push to ECR `tasky`, describe one cluster, read one secret, DNS records in one zone |
 
 The trust uses GitHub's **immutable subject**, `repo:raja-test96@<owner-id>/technical-exercise@<repo-id>:…`, so a renamed or recreated repo with the same name can't assume the roles.
 
@@ -461,9 +460,9 @@ Gaps that were also observed:
 
 ---
 
-## 12. Subdomain, DNS and TLS (BONUS)
+## 12. Subdomain, DNS and TLS
 
-> **[BONUS], not required.** It remediates finding **E2 (HTTP-only ALB)**. W1–W6, the VM, MongoDB and the network are unchanged.
+> An additional security enhancement, not required by the brief. It remediates finding **E2 (HTTP-only ALB)**. W1–W6, the VM, MongoDB and the network are unchanged.
 > **Status:** live and verified 2026-12-01 (PRs #7, #8): HTTP→301, HTTPS 200, `CN=lab.todo.college` issued by Amazon,
 > TLS 1.3/1.2 only (1.1 rejected), end-to-end round trip OK. Evidence: `security/evidence/tls-validation-2026-12-01.txt`.
 
@@ -533,9 +532,9 @@ flowchart LR
 **A. Once per AWS account**
 ```bash
 aws sts get-caller-identity                              # confirm the target account
-APP_DOMAIN=lab.todo.college scripts/bootstrap.sh         # state bucket, OIDC, roles, [BONUS] zone, GitHub variables
+APP_DOMAIN=lab.todo.college scripts/bootstrap.sh         # state bucket, OIDC, roles, zone, GitHub variables
 scripts/configure-github.sh                              # first time only: branch protection, environments, scanning
-# [BONUS] GoDaddy: add the 4 NS records "lab" printed by bootstrap.sh, then:
+# GoDaddy: add the 4 NS records "lab" printed by bootstrap.sh, then:
 dig +short NS lab.todo.college @1.1.1.1
 ```
 
@@ -555,7 +554,7 @@ kubectl auth can-i '*' '*' --as=system:serviceaccount:tasky:tasky               
 kubectl -n tasky get ingress tasky -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'   # ALB
 curl -s "https://wiz-exercise-mongo-backups-<acct>.s3.amazonaws.com/?list-type=2"     # public list [W5]
 ssh -i ~/.ssh/wiz-exercise-mongo ubuntu@<vm-public-ip> 'mongod --version | head -1; lsb_release -d'   # [W1][W2]
-curl -sI http://lab.todo.college | head -3; curl -s -o /dev/null -w '%{http_code}\n' https://lab.todo.college/   # [BONUS]
+curl -sI http://lab.todo.college | head -3; curl -s -o /dev/null -w '%{http_code}\n' https://lab.todo.college/
 ```
 
 **D. Local build (optional)**

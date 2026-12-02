@@ -101,6 +101,8 @@ Real issues hit while building this lab, with how each was diagnosed and fixed, 
   hides real events.
 - **Fix:** a key-policy statement `LogDeliveryRoles` (`kms:GenerateDataKey*` only, matched by
   `aws:PrincipalArn` + `aws:PrincipalAccount`, so it's valid in a fresh account before the EKS service-linked role exists).
+- **Verified:** after the apply (2026-12-01 18:44 UTC) CloudTrail shows 0 AccessDenied events of any kind, and the
+  alarm returned to OK at 18:58 UTC and stayed there.
 - **Lesson:** an alarm that's always on is worse than no alarm. Tune detective controls against your own baseline.
 
 ## Runbook

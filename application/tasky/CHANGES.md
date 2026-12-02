@@ -18,7 +18,7 @@ found while building the pipeline.
 | Unit tests | `*_test.go` | None existed; cover JWT, session validation, password hashing, auth on todo routes, URI redaction |
 | Removed upstream GHCR workflow | `.github/` | Replaced by the repo-level ECR pipeline |
 
-## Known application weaknesses deliberately left in place (documented, not part of W1–W6)
+## Known application weaknesses deliberately left in place
 
 - **IDOR**: todo handlers validate the JWT but never check that `:userid` matches the token's user;
   `GET /todo/:id` has no session check at all.

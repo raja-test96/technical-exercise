@@ -321,8 +321,8 @@ The tables above record the audit **as found** on 2026-12-01. Fixes approved aft
 
 | Gap | Action | Result | Status now |
 |---|---|---|---|
-| G1 | 2026-12-01 18:23 UTC: `systemctl start mongo-backup.service` on the VM (the same unit the timer triggers) | `Result=success`; `mongodb-20261201T182338Z.archive.gz` (2,084 bytes) uploaded; anonymous list + download of it work; the dump contains 5 user e-mails and their bcrypt hashes | systemd path and data-bearing dump ✅; **scheduled 02:00 UTC run still to be confirmed** (timer NEXT 2026-12-02 02:02:54 UTC) |
-| G2 | PR #10: KMS key-policy statement `LogDeliveryRoles` (`kms:GenerateDataKey*` for the flow-logs, CloudTrail→CWL and EKS service-linked roles, matched by `aws:PrincipalArn`). Plan: `0 to add, 4 to change` (the key policy; 3 IAM documents in the MongoDB VM module are re-read at apply because of the module's `depends_on` and will be written back unchanged) | waiting for merge + apply approval | open: verify after apply that the AccessDenied events stop, the alarm returns to OK, and the W4 policy is unchanged |
+| G1 | 2026-12-01 18:23 UTC: `systemctl start mongo-backup.service` on the VM (the same unit the timer triggers) | `Result=success`; `mongodb-20261201T182338Z.archive.gz` (2,084 bytes) uploaded; anonymous list + download of it work; the dump contains 5 user e-mails and their bcrypt hashes. **Scheduled run:** timer LAST `Wed 2026-12-02 02:05:14 UTC`; journal `uploaded …/backups/mongodb-20261202T020514Z.archive.gz (2219 bytes)`; an anonymous listing shows all 3 backups; NEXT 2026-12-03 02:02:30 UTC | ✅ resolved 2026-12-02 ([evidence](../security/evidence/g1-g2-verification-2026-12-02.txt)) |
+| G2 | PR #10: KMS key-policy statement `LogDeliveryRoles` (`kms:GenerateDataKey*` for the flow-logs, CloudTrail→CWL and EKS service-linked roles, matched by `aws:PrincipalArn`). Applied 2026-12-01 18:44 UTC: `0 added, 1 changed` (only the key policy) | `UnauthorizedAPICalls` back to **OK at 18:58:10 UTC** and still OK on 2026-12-02 04:17 UTC; **0** KMS AccessDenied and **0** AccessDenied/Unauthorized events of any kind since the apply; W4 policy unchanged | ✅ resolved 2026-12-01 ([evidence](../security/evidence/g1-g2-verification-2026-12-02.txt)) |
 | G6 | Docs PR: security-findings (current IDs and counts, Inspector node coverage, root usage), interview-qa (IDs + 3 new questions), technology-selection, end-to-end (current counts), architecture (HTTPS), deployment guide (`APP_DOMAIN` step), demo guide (HTTPS, dump impact, pre-flight checks), troubleshooting (#13–#15), requirements checklist (refreshed, honest ⏳ for V6/C4/P1, bonus table), deck (17 slides: bonus HTTPS slide, alarm lesson, slide 2 and 15 updated; validated and visually checked) | done | ✅ |
 | G3 | Re-run the attack simulation | planned by you for 2026-12-02 | open |
 | G4, G5, G7 | Recruiter questions (CloudLabs, template); root sign-out + MFA | your actions | open |
@@ -360,7 +360,8 @@ passwords were read on the VM itself and never left it). Earlier dated evidence:
 - the TLS bonus
 - two in-depth technical documents
 
-**Outstanding:** G1, G2, G3 (optional but recommended), G4/G5 (confirm with the recruiter), G6 (docs), G7 (hygiene).
+**Outstanding:** G3 (optional but recommended), G4/G5 (confirm with the recruiter), G7 (hygiene).
+G1, G2 and G6 are resolved (see the resolution log in §12).
 
 ### Commands to demonstrate
 

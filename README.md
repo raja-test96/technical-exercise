@@ -95,7 +95,7 @@ scripts/teardown.sh
 
 More: [docs/demo-guide.md](docs/demo-guide.md)
 
-## Bonus: HTTPS on a subdomain (`https://lab.todo.college`)
+## HTTPS on a subdomain (`https://lab.todo.college`)
 
 An **additional** security enhancement on top of the exercise: it remediates finding **E2 (HTTP-only ALB)**.
 It changes none of the required pieces: the VM, MongoDB, the network, the public bucket, cluster-admin and
@@ -174,7 +174,6 @@ openssl s_client -connect lab.todo.college:443 -servername lab.todo.college </de
   | openssl x509 -noout -subject -issuer -dates   # CN=lab.todo.college, issuer Amazon
 ```
 
-In CloudLabs use another subdomain (e.g. `cloudlabs.todo.college`) so both accounts can run side by side.
 Details, apex-vs-subdomain trade-offs, time and cost: [docs/tls.md](docs/tls.md).
 
 ## Security

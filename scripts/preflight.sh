@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Read-only checks that make the same code deploy cleanly into any AWS account (own account,
-# Wiz CloudLabs, ...). Run after `terraform init` (it reads the state to tell "ours" from
+# Read-only checks that make the same code deploy cleanly into any AWS account.
+# Run after `terraform init` (it reads the state to tell "ours" from
 # "already in the account"). Uses only Describe/List/Get calls.
 #
 #   - Config recorder / GuardDuty detector / Security Hub that already exist OUTSIDE our state

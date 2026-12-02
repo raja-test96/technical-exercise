@@ -46,15 +46,14 @@ security/evidence/tls-validation-2026-12-01.txt)
 | C3 | ≥1 detective control | Config (10 rules), GuardDuty (EKS audit), Inspector (EC2/ECR), Security Hub FSBP, CloudWatch alarms, VPC flow logs | ✅ |
 | C4 | Demonstrate impact | Config NON_COMPLIANT ×7, GuardDuty S3 anonymous access, Security Hub S3.2/EC2.18/EC2.9/EKS.1, CloudTrail data events, EKS audit log, 2 alarms in ALARM (2026-11-28). Re-checked 2026-12-01: findings present; `UnauthorizedAPICalls` was stuck in ALARM from log-delivery KMS denials (fixed by KMS `LogDeliveryRoles`, see troubleshooting #15). **Attack simulation re-run 2026-12-02** on the current deployment: anonymous dump read (8 hashes), SA-token secret reads in the EKS audit log, boundary denials in CloudTrail, `AuditTamperAttempts` → ALARM ([evidence](../security/evidence/g3-attack-simulation-2026-12-02.txt)) | ✅ |
 
-## Bonus (not required)
+## Additional enhancements (not required by the brief)
 | # | Item | Implementation | Status |
 |---|---|---|---|
-| B1 | HTTPS on a subdomain (remediates E2) | Route 53 `lab.todo.college` + ACM + `ingress-tls.yaml`; HTTP→301; TLS 1.2/1.3 only | ✅ 2026-12-01 ([evidence](../security/evidence/tls-validation-2026-12-01.txt)) |
-| B2 | Deploy to any account (CloudLabs) | `scripts/bootstrap.sh`, `scripts/preflight.sh` | ✅ code; not yet run in a second account |
-| B3 | One-command rebuild | infra apply starts the app workflow | ✅ 2026-12-01 |
+| X1 | HTTPS on a subdomain (remediates E2) | Route 53 `lab.todo.college` + ACM + `ingress-tls.yaml`; HTTP→301; TLS 1.2/1.3 only | ✅ 2026-12-01 ([evidence](../security/evidence/tls-validation-2026-12-01.txt)) |
+| X2 | One-command rebuild | infra apply starts the app workflow | ✅ 2026-12-01 |
 
 ## Presentation
 | # | Requirement | Status |
 |---|---|---|
-| P1 | Slides + live walkthrough. The brief says "leveraging the provided template"; none was received, so this is our own deck. **Confirm with the recruiter** | ⏳ docs/presentation.md + deck |
+| P1 | Slides + live walkthrough on the provided template | ✅ 8-slide deck built on the recruiter's template (Wiz Support Technical Exercise v3.0), kept outside this public repo; run-of-show in docs/presentation.md |
 | P2 | Approach, challenges, weaknesses, value of tooling | ✅ docs/interview-qa.md, troubleshooting.md, security/* |

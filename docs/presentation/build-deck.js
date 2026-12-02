@@ -120,7 +120,7 @@ reqs.forEach(([h, b, a], i) => {
   card(s, M + col * 4.1, 1.5 + row * 2.2, 3.85, 1.95, { head: h, body: b, accent: a });
 });
 s.addText([{ text: "0 failing", options: { bold: true, color: C.accent1, fontSize: 28 } }, { text: "   every mandatory requirement implemented and checked live (docs/wiz-technical-exercise-final-assessment.md)", options: { color: C.text2, fontSize: 15 } }], T({ x: M, y: 5.95, w: W - 2 * M, h: 0.6, valign: "middle" }));
-s.addNotes("~1 min. Six areas. Every mandatory requirement is implemented and was re-checked live in a full audit (docs/wiz-technical-exercise-final-assessment.md). Be upfront about what the audit flagged and how it was closed: the nightly backup run, and an alarm our own log delivery kept red. Red dots are where the exercise required weaknesses; teal is controls; violet is pipelines. HTTPS on lab.todo.college is a bonus, shown at the end.");
+s.addNotes("~1 min. Six areas. Every mandatory requirement is implemented and was re-checked live in a full audit (docs/wiz-technical-exercise-final-assessment.md). Be upfront about what the audit flagged and how it was closed: the nightly backup run, and an alarm our own log delivery kept red. Red dots are where the exercise required weaknesses; teal is controls; violet is pipelines. HTTPS on lab.todo.college is shown at the end.");
 
 // ================================================================= 3. Architecture
 pres.addSection({ title: "Build" });
@@ -363,9 +363,9 @@ fix.forEach(([n, h, b], i) => {
 });
 s.addNotes("~2 min. Ordered by risk reduced per hour of effort (security/remediation.md). Close with where a CNAPP helps: correlating these into attack paths and prioritising #1 and #2 automatically.");
 
-// ================================================================= 16. Bonus: HTTPS
+// ================================================================= 16. HTTPS
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Wrap-up" });
-s.addText("Bonus: HTTPS on lab.todo.college (fixes E2)", { placeholder: "title" });
+s.addText("HTTPS on lab.todo.college (fixes E2)", { placeholder: "title" });
 const tlsFlow = [
   ["Browser", C.background2, C.text1],
   ["GoDaddy\n4 NS records \"lab\"", C.background2, C.text1],

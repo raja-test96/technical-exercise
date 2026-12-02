@@ -3,7 +3,7 @@
 Why each service, tool and technology in this project was chosen, what else could have been used, and the
 trade-offs. Companion document (how it all works): [end-to-end-application-technical-documentation.md](end-to-end-application-technical-documentation.md).
 
-**Labels:** **[REQ]** required by the exercise · **[Wn]** intentional weakness · **[BONUS]** added on top.
+**Labels:** **[REQ]** required by the exercise · **[Wn]** intentional weakness.
 Some choices were **fixed by the exercise** (e.g. MongoDB on a VM, an outdated OS, a public bucket). Those are
 marked *"set by the brief"* and the reasoning explains what the exercise is testing.
 
@@ -22,7 +22,7 @@ The whole running lab costs about **$8/day**, mostly the EKS control plane, the 
   - Identity: IAM + permissions boundary · GitHub OIDC · EKS access entries · EKS Pod Identity
   - Security and audit: CloudTrail · EKS control-plane logs · VPC flow logs · Config · GuardDuty · Inspector · Security Hub · CloudWatch alarms + SNS
   - Delivery: Terraform · GitHub Actions · Docker multi-stage · Checkov · Trivy · govulncheck · CodeQL · gitleaks · Dependabot
-  - Bonus: Route 53 · ACM
+  - DNS and TLS: Route 53 · ACM
 - [What I would change for production](#what-i-would-change-for-production)
 
 ---
@@ -46,8 +46,8 @@ The whole running lab costs about **$8/day**, mostly the EKS control plane, the 
 | Pipeline auth | **GitHub OIDC** | IAM user access keys in GitHub secrets | No long-lived keys; trust scoped to repo + environment |
 | K8s auth | **EKS access entries** | `aws-auth` ConfigMap | API-managed, auditable, no YAML lockout risk |
 | Pod → AWS auth | **EKS Pod Identity** | IRSA, node role | No OIDC provider per cluster; simplest current mechanism |
-| **[BONUS]** DNS | **Route 53** subdomain zone | keep DNS at GoDaddy | ALB alias at any name, automated ACM validation, API for the pipeline |
-| **[BONUS]** TLS | **ACM** | Let's Encrypt + cert-manager, bought certificate | Free, auto-renewing, attaches directly to the ALB, the private key never leaves AWS |
+| DNS | **Route 53** subdomain zone | keep DNS at GoDaddy | ALB alias at any name, automated ACM validation, API for the pipeline |
+| TLS | **ACM** | Let's Encrypt + cert-manager, bought certificate | Free, auto-renewing, attaches directly to the ALB, the private key never leaves AWS |
 
 ---
 
@@ -116,7 +116,7 @@ versioning, KMS, and cross-account copies.
 | Static IPs | ❌ (DNS name) | ✅ (EIP per AZ) |
 | Cost | ~$0.0225/h + LCUs | ~$0.0225/h + NLCUs |
 
-**Why ALB:** Tasky is an HTTP app. The brief asks for an Ingress, and the bonus needs HTTP→HTTPS redirect and ACM.
+**Why ALB:** Tasky is an HTTP app. The brief asks for an Ingress, and the HTTPS setup needs an HTTP→HTTPS redirect and ACM.
 NLB would only make sense for non-HTTP traffic or fixed IPs.
 
 ### Terraform vs AWS CloudFormation
@@ -179,7 +179,7 @@ They aren't alternatives; they do different jobs:
 Security Hub gives the dashboard and severity (S3.2 CRITICAL, EC2.18 HIGH). **Gap:** neither connects findings
 into an attack path, which is the value a graph-based CNAPP such as Wiz adds.
 
-### ACM vs manually managed TLS certificates [BONUS]
+### ACM vs manually managed TLS certificates
 
 | | **ACM (selected)** | Let's Encrypt + cert-manager (in cluster) | Bought certificate, uploaded by hand |
 |---|---|---|---|
@@ -266,7 +266,7 @@ Each record covers: **Purpose** · **Used here** · **Why selected / problem sol
   - internet-facing in the public subnets
   - `target-type: ip`
   - invalid header fields dropped
-  - **[BONUS]** 443 with ACM and a 301 redirect
+  - 443 with ACM and a 301 redirect
 - **Alternatives:** NLB (see the comparison above).
 - **Cost:** about $0.0225/h plus LCUs.
 
@@ -445,22 +445,22 @@ Each record covers: **Purpose** · **Used here** · **Why selected / problem sol
 #### Dependabot
 - Weekly updates for gomod, docker, github-actions and terraform, so pinned versions don't silently age.
 
-### Bonus: subdomain HTTPS
+### Subdomain HTTPS
 
-#### Amazon Route 53: zone `lab.todo.college` [BONUS]
+#### Amazon Route 53: zone `lab.todo.college`
 - **Purpose:** authoritative DNS for the app's subdomain.
 - **Used here:**
   - created by the bootstrap stack, so it survives teardown
   - delegated from GoDaddy with 4 `NS` records
   - an alias `A` record to the ALB, written by the deploy job
   - ACM validation records, written by Terraform
-- **Why a subdomain:** only `lab.` is delegated, so the apex stays at GoDaddy. Each AWS account can have its own subdomain (`lab.`, `cloudlabs.`), and both can run at the same time. Propagation takes minutes, not hours.
+- **Why a subdomain:** only `lab.` is delegated, so the apex stays at GoDaddy. Another AWS account would simply get its own subdomain, so environments never clash. Propagation takes minutes, not hours.
 - **Alternatives:**
   - **Keep all DNS at GoDaddy:** no alias to the ALB, so you'd need a CNAME (impossible at an apex) and manual edits on every redeploy, because the ALB name changes.
   - **Delegate the whole domain:** one account at a time.
 - **Cost:** $0.50/month per zone, plus about $0.40 per million queries.
 
-#### AWS Certificate Manager: certificate for `lab.todo.college` [BONUS]
+#### AWS Certificate Manager: certificate for `lab.todo.college`
 - **Purpose:** the TLS certificate for the ALB's 443 listener.
 - **Used here:** DNS-validated by Terraform, and created only when preflight confirms the delegation, so validation can't hang. Policy `ELBSecurityPolicy-TLS13-1-2-2021-06`.
 - **Why:** see the comparison above. It's free, auto-renewed, and the key never leaves AWS.
@@ -478,6 +478,6 @@ Each record covers: **Purpose** · **Used here** · **Why selected / problem sol
 | App SA = cluster-admin, token mounted | dedicated SA with no RBAC, `automountServiceAccountToken: false` | W6 is required |
 | Public EKS endpoint (0.0.0.0/0) | private endpoint + self-hosted runners, or a CIDR allow-list | GitHub-hosted runners have no fixed IPs |
 | One NAT gateway | one per AZ | cost |
-| HTTP-only (main) | HTTPS everywhere + HSTS + WAF | added as **[BONUS]** (HSTS/WAF not done) |
+| HTTP-only (main) | HTTPS everywhere + HSTS + WAF | HTTPS added (HSTS/WAF not done) |
 | No NetworkPolicies | default-deny NetworkPolicies | would block the attack-path demo |
 | Native AWS tools reported separately | a CNAPP (e.g. Wiz) correlating them into attack paths | no Wiz tenant was provided |

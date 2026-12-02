@@ -1,7 +1,7 @@
 # Requirements checklist
 
 Status: ✅ done and verified in AWS · ⏳ implemented, verification still open · ⬜ not started
-Last updated: 2026-12-02 (V6 scheduled backup and the C4 alarm fix verified); previously 2026-12-01, after the second deployment and a full re-audit in AWS account 65465*******
+Last updated: 2026-12-02 (V6 scheduled backup verified; C4 attack simulation re-run); previously 2026-12-01, after the second deployment and a full re-audit in AWS account 65465*******
 (evidence: [final assessment](wiz-technical-exercise-final-assessment.md), security/evidence/aws-validation-2026-11-28.txt,
 security/evidence/tls-validation-2026-12-01.txt)
 
@@ -44,7 +44,7 @@ security/evidence/tls-validation-2026-12-01.txt)
 | C1 | Control-plane audit logging | CloudTrail multi-region + log validation + KMS + CWL; EKS api/audit/authenticator logs | ✅ |
 | C2 | ≥1 preventative control | permissions boundary on VM role; EBS default encryption; PSA baseline; ECR immutable tags; S3 TLS-only; CI gates | ✅ |
 | C3 | ≥1 detective control | Config (10 rules), GuardDuty (EKS audit), Inspector (EC2/ECR), Security Hub FSBP, CloudWatch alarms, VPC flow logs | ✅ |
-| C4 | Demonstrate impact | Config NON_COMPLIANT ×7, GuardDuty S3 anonymous access, Security Hub S3.2/EC2.18/EC2.9/EKS.1, CloudTrail data events, EKS audit log, 2 alarms in ALARM (2026-11-28). Re-checked 2026-12-01: findings present; `UnauthorizedAPICalls` was stuck in ALARM from log-delivery KMS denials (fixed by KMS `LogDeliveryRoles`, see troubleshooting #15; alarm OK since 2026-12-01 18:58 UTC with 0 denials since). Attack simulation to be re-run on the current deployment | ⏳ |
+| C4 | Demonstrate impact | Config NON_COMPLIANT ×7, GuardDuty S3 anonymous access, Security Hub S3.2/EC2.18/EC2.9/EKS.1, CloudTrail data events, EKS audit log, 2 alarms in ALARM (2026-11-28). Re-checked 2026-12-01: findings present; `UnauthorizedAPICalls` was stuck in ALARM from log-delivery KMS denials (fixed by KMS `LogDeliveryRoles`, see troubleshooting #15). **Attack simulation re-run 2026-12-02** on the current deployment: anonymous dump read (8 hashes), SA-token secret reads in the EKS audit log, boundary denials in CloudTrail, `AuditTamperAttempts` → ALARM ([evidence](../security/evidence/g3-attack-simulation-2026-12-02.txt)) | ✅ |
 
 ## Bonus (not required)
 | # | Item | Implementation | Status |

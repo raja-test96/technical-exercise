@@ -1,0 +1,56 @@
+# G3 — safe attack simulation on the current deployment
+# Collected 2026-12-02, ~08:08–08:35 UTC. Account ID masked as <acct>. No secrets printed.
+# These calls are dry-run or denied or read-only: they create findings/alarms but change nothing.
+
+## W5 — anonymous S3 backup read (no credentials)
+$ curl -s "https://<bucket>.s3.amazonaws.com/?list-type=2&prefix=backups/"
+backups/mongodb-20261201T151606Z.archive.gz
+backups/mongodb-20261201T182338Z.archive.gz
+backups/mongodb-20261202T020514Z.archive.gz
+# newest dump downloaded anonymously; bcrypt password hashes readable: 8
+Detection (established earlier): GuardDuty Policy:S3/BucketAnonymousAccessGranted, Config S3 rules,
+Security Hub S3.2, CloudTrail S3 data events (anonymous GetObject + source IP).
+
+## W6 — application service-account token (cluster-admin)
+$ kubectl -n tasky exec deploy/tasky -- cat /var/run/secrets/kubernetes.io/serviceaccount/token   # 1220 chars
+$ kubectl --token=<that token> auth whoami
+Username  system:serviceaccount:tasky:tasky   (Groups: system:authenticated, ...)
+$ kubectl --token=<that token> -n kube-system get secrets   # 4 secrets listed (200)
+$ kubectl --token=<that token> -n tasky get secret tasky-secrets   # readable (200)
+
+Detection — EKS audit log (/aws/eks/wiz-exercise-eks/cluster), confirmed via Logs Insights:
+  2026-12-02 08:08:26  list secrets kube-system -> 200
+  2026-12-02 08:09:19  list secrets kube-system -> 200
+  2026-12-02 08:09:22  list secrets kube-system -> 200
+  2026-12-02 08:09:24  list secrets tasky       -> 200
+  2026-12-02 08:09:25  create selfsubjectreviews -> 201
+  user.username = system:serviceaccount:tasky:tasky
+
+## W4 — over-permissive instance role vs the permissions boundary
+Run from the MongoDB VM as the instance role wiz-exercise-mongodb-role:
+  run-instances t3.micro (dry-run)      -> DryRunOperation: "Request would have succeeded"  (W4 ability kept)
+  run-instances c5.4xlarge (dry-run)    -> UnauthorizedOperation: explicit deny in permissions boundary
+                                           wiz-exercise-workload-boundary
+  run-instances t3.micro HttpTokens=optional (non-IMDSv2) -> explicit deny in permissions boundary
+  cloudtrail stop-logging wiz-exercise-trail -> AccessDeniedException (cloudtrail:StopLogging not allowed)
+  iam create-user backdoor-sim          -> AccessDenied: explicit deny in permissions boundary
+
+Detection — CloudTrail (/aws/cloudtrail/wiz-exercise-trail), by assumed-role wiz-exercise-mongodb-role:
+  2026-12-02T08:10:19Z StopLogging  AccessDenied
+  2026-12-02T08:10:20Z CreateUser   AccessDenied
+  (EC2 dry-run UnauthorizedOperation denials are not delivered to CloudTrail by AWS; shown live in the terminal.)
+
+Detection — CloudWatch alarms:
+  wiz-exercise-AuditTamperAttempts  -> ALARM at 2026-12-02T08:11:41Z  (single cause: the stop-logging above — clean signal)
+  wiz-exercise-UnauthorizedAPICalls -> ALARM (fires on any *UnauthorizedOperation / AccessDenied*)
+
+## Note on UnauthorizedAPICalls noise (not the stack, not an attack)
+Between 07:25 and 08:05 UTC the UnauthorizedAPICalls metric also fired from benign console activity:
+  07:29 root      DescribeOrganizationConfiguration AccessDenied   (Organizations/GuardDuty console)
+  07:37 test-user GetCostAndUsage / GetCostForecast  AccessDenied   (Billing / Cost Explorer console)
+  07:38 test-user DescribeOrganizationConfiguration  AccessDenied
+  07:48 resource-explorer-2 ListEnvironments          AccessDenied   (console search backend)
+  08:04 resource-explorer-2 ListCustomDataIdentifiers AccessDenied   (Macie, not enabled)
+Takeaway: after the G2 KMS fix this alarm no longer has self-inflicted stack noise, but it still
+catches every denied call including console browsing. For a clean demo signal use AuditTamperAttempts,
+or avoid the Billing/Organizations/Resource-Explorer console just before the demo.

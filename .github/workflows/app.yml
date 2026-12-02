@@ -1,5 +1,4 @@
 # Pipeline 2 - Application CI/CD (Tasky)
-#
 #   test         : go vet + unit tests (race detector) + build + govulncheck (dependency CVEs, reachability-aware)
 #   build-scan   : docker build -> verify wizexercise.txt -> Trivy image scan (BLOCKING on fixable
 #                  HIGH/CRITICAL) -> SBOM -> Checkov on K8s manifests (BLOCKING) -> image saved as artifact

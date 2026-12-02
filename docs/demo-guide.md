@@ -109,6 +109,9 @@ aws cloudtrail stop-logging --name wiz-exercise-trail
 aws iam create-user --user-name backdoor
 ```
 Then show CloudTrail (`errorCode: AccessDenied`, `userIdentity.arn` = instance role) and the CloudWatch alarm.
+- EC2 **dry-run** denials (steps 1–2) appear only in the terminal: AWS doesn't deliver them to CloudTrail. Steps 3–4 are in CloudTrail.
+- `AuditTamperAttempts` is the clean alarm (only step 3 triggers it). `UnauthorizedAPICalls` fires on *any* denied call,
+  including console browsing (Billing, Organizations, Resource Explorer), so avoid those pages just before the demo.
 
 From a pod (W6):
 ```bash

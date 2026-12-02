@@ -1,5 +1,4 @@
 # Pipeline 1 - Infrastructure as Code (Terraform)
-#
 #   PR / push  : fmt -> validate -> shellcheck -> Checkov (BLOCKING) + Trivy config (report) -> preflight -> plan
 #   main       : ... -> apply  (environment `infra-production` = required reviewer approval)
 #                     -> install platform components (AWS Load Balancer Controller)

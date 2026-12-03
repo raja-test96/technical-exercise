@@ -49,7 +49,7 @@ RUN printf '%s\n' \
       "Git commit: ${GIT_SHA}" \
       "Image build date (UTC): ${BUILD_DATE}" \
       > /app/wizexercise.txt \
- && chmod 0444 /app/wizexercise.txt
+ && chmod 0644 /app/wizexercise.txt
 
 ENV GIN_MODE=release
 USER 10001:10001

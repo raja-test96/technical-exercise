@@ -38,7 +38,7 @@ dig +short NS lab.todo.college @1.1.1.1            # wait until the 4 awsdns ser
 
 The pipeline's preflight turns TLS on by itself once the delegation is visible: it adds the ACM certificate, then
 the app deploy switches the Ingress to HTTPS and writes the alias record. Before that, everything deploys over
-HTTP. Details: [tls.md](tls.md).
+HTTP. Details: [end-to-end documentation, section 12](end-to-end-application-technical-documentation.md#12-subdomain-dns-and-tls).
 
 ## 2. Infrastructure
 

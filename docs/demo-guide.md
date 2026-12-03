@@ -1,4 +1,4 @@
-# Live demo guide
+# Demo guide
 
 Run from a shell with AWS credentials for the lab account. Variables used throughout:
 
@@ -12,7 +12,7 @@ ALB=$(kubectl -n tasky get ingress tasky -o jsonpath='{.status.loadBalancer.ingr
 APP=$(cat .app-url 2>/dev/null || echo https://lab.todo.college)   # HTTPS; falls back to http://$ALB without a domain
 ```
 
-**Pre-flight (T-15 min):**
+**Pre-flight:**
 - `aws sts get-caller-identity` shows the IAM user, **not root**
 - `kubectl get nodes`
 - open `$APP`
@@ -22,7 +22,7 @@ APP=$(cat .app-url 2>/dev/null || echo https://lab.todo.college)   # HTTPS; fall
 - Actions and Security tabs open in the browser
 - AWS console tabs: Config rules, Security Hub, GuardDuty, Inspector, CloudTrail
 
-## 1. Infrastructure (≈3 min)
+## 1. Infrastructure
 ```bash
 aws ec2 describe-subnets --filters Name=vpc-id,Values=$($TF output -raw vpc_id) \
   --query 'Subnets[].{cidr:CidrBlock,az:AvailabilityZone,public:MapPublicIpOnLaunch,name:Tags[?Key==`Name`]|[0].Value}' --output table
@@ -30,7 +30,7 @@ kubectl get nodes -o wide                       # INTERNAL-IPs in 10.0.10.0/23 /
 aws eks describe-cluster --name $CLUSTER --query 'cluster.{version:version,subnets:resourcesVpcConfig.subnetIds,logging:logging.clusterLogging[0].types}'
 ```
 
-## 2. Kubernetes (≈5 min)
+## 2. Kubernetes
 ```bash
 kubectl get ns --show-labels | grep tasky       # PSA labels
 kubectl -n tasky get deploy,rs,pods,svc,ingress -o wide
@@ -53,7 +53,7 @@ kubectl -n tasky exec deploy/tasky -- ls -l /app/                    # in the ru
 kubectl -n tasky exec deploy/tasky -- cat /app/wizexercise.txt
 ```
 
-## 4. App + data in MongoDB (≈5 min)
+## 4. App + data in MongoDB
 1. Browser `$APP` (`https://lab.todo.college`): sign up, log in, add 2 todos, complete one, delete one.
 2. Prove it is in the database:
 ```bash
@@ -70,7 +70,7 @@ ssh -i ~/.ssh/wiz-exercise-mongo ubuntu@$VM_IP
 3. Network restriction: from a non-EKS host, `nc -zv -w3 $VM_IP 27017` times out. From a pod:
    `kubectl -n tasky run nc --rm -it --image=busybox:1.37 --restart=Never -- nc -zv -w3 <private-ip> 27017` → open.
 
-## 5. Backups + security controls (≈10 min)
+## 5. Backups + security controls
 ```bash
 # Public listing and download - no credentials  [W5]
 curl -s "https://$BUCKET.s3.amazonaws.com/?list-type=2&prefix=backups/" | grep -o '<Key>[^<]*</Key>'
@@ -90,10 +90,10 @@ aws logs filter-log-events --log-group-name $($TF output -raw cloudtrail_log_gro
   --filter-pattern '{ $.eventName = "GetObject" }' --max-items 5 --query 'events[].message' --output text | head -c 1500
 ```
 
-**Preventative control live (permissions boundary):** run on the VM. See §6.
+**Preventative control live (permissions boundary):** run on the VM.
 
-## 6. Simulated attack (optional, ≈5 min)
-From the VM (as an attacker with the instance-role credentials):
+## 6. Simulated attack
+From the VM:
 ```bash
 AMI=$(aws ec2 describe-images --owners 099720109477 --filters 'Name=name,Values=ubuntu/images/hvm-ssd/ubuntu-focal-20.04-amd64-server-*' --query 'sort_by(Images,&CreationDate)[-1].ImageId' --output text --include-deprecated)
 T=$(curl -s -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 300')

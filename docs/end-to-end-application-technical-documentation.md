@@ -1,7 +1,6 @@
 # Tasky on AWS: end-to-end technical documentation
 
 How the whole system works, from an empty AWS account to a user saving a todo, and what each piece does.
-Companion document (why each service was chosen): [aws-resources-and-technology-selection.md](aws-resources-and-technology-selection.md).
 
 **Labels used throughout**
 
@@ -444,7 +443,7 @@ flowchart LR
 | Detective | **Security Hub** (AWS Foundational Security Best Practices) | aggregated posture findings |
 | Detective | **CloudWatch metric filters → alarms → SNS** | `UnauthorizedAPICalls`, `AuditTamperAttempts`, `S3PolicyOrPABChanges`, `SecurityGroupChanges` |
 
-**Verified results (2026-11-28, raw output in `security/evidence/aws-validation-2026-11-28.txt`):**
+**Verified results (2026-11-28):**
 - Config: 7 NON_COMPLIANT
 - GuardDuty: `Policy:S3/BucketAnonymousAccessGranted` (8.0)
 - Security Hub: S3.2, EC2.18, EC2.9, EKS.1
@@ -464,7 +463,7 @@ Gaps that were also observed:
 
 > An additional security enhancement, not required by the brief. It remediates finding **E2 (HTTP-only ALB)**. W1–W6, the VM, MongoDB and the network are unchanged.
 > **Status:** live and verified 2026-12-01 (PRs #7, #8): HTTP→301, HTTPS 200, `CN=lab.todo.college` issued by Amazon,
-> TLS 1.3/1.2 only (1.1 rejected), end-to-end round trip OK. Evidence: `security/evidence/tls-validation-2026-12-01.txt`.
+> TLS 1.3/1.2 only (1.1 rejected), end-to-end round trip OK.
 
 ```mermaid
 flowchart LR
@@ -519,7 +518,7 @@ flowchart LR
 | VM bootstrap / backups | `/var/log/mongo-bootstrap.log`, `journalctl -u mongo-backup`, `systemctl list-timers mongo-backup.timer` |
 | Posture / threats / CVEs | Config, GuardDuty, Inspector, Security Hub consoles |
 
-**Troubleshooting:** 12 real issues hit during the build, each with diagnosis and fix, plus a runbook, are in [troubleshooting.md](troubleshooting.md). Frequent ones:
+**Troubleshooting:** frequent issues and where to look first:
 - **Ingress has no address.** Check the LB controller logs.
 - **502/503 from the ALB.** Check the pod readiness and the service endpoints.
 - **Login fails.** Test 27017 from a pod, and check that the SG rule references the *cluster* SG.

@@ -95,7 +95,7 @@ jobs:
             --severity HIGH,CRITICAL --format sarif --output trivy-config.sarif .
 
       # Scanner containers write as root; hand the files back and locate them explicitly
-      # (hashFiles() fails on this workspace, see docs/troubleshooting.md #9).
+      # (hashFiles() fails on this workspace otherwise).
       - name: Collect scan reports
         id: reports
         if: always()

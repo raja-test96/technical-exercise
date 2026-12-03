@@ -24,7 +24,7 @@ Internet ──► ALB (public subnets; created by AWS Load Balancer Controller 
    GuardDuty (EKS audit logs) · Inspector v2 · Security Hub (FSBP) · CloudWatch alarms
 ```
 
-Details: [docs/architecture.md](docs/architecture.md)
+Details: [docs/end-to-end-application-technical-documentation.md](docs/end-to-end-application-technical-documentation.md)
 
 | Layer | Implementation |
 |---|---|
@@ -102,7 +102,7 @@ It changes none of the required pieces: the VM, MongoDB, the network, the public
 the other intentional weaknesses (W1–W6) are exactly as before. It is fully optional. With no domain configured,
 or before the domain is delegated, everything deploys over HTTP exactly as the exercise asks.
 
-**Status:** live and verified on 2026-12-01 (raw output: [security/evidence/tls-validation-2026-12-01.txt](security/evidence/tls-validation-2026-12-01.txt)):
+**Status:** live and verified on 2026-12-01:
 
 | Check | Result |
 |---|---|
@@ -174,7 +174,7 @@ openssl s_client -connect lab.todo.college:443 -servername lab.todo.college </de
   | openssl x509 -noout -subject -issuer -dates   # CN=lab.todo.college, issuer Amazon
 ```
 
-Details, apex-vs-subdomain trade-offs, time and cost: [docs/tls.md](docs/tls.md).
+Details: [docs/end-to-end-application-technical-documentation.md](docs/end-to-end-application-technical-documentation.md#12-subdomain-dns-and-tls).
 
 ## Security
 

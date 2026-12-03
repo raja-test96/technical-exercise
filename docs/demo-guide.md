@@ -44,7 +44,7 @@ kubectl -n tasky logs deploy/tasky --tail=20    # note: password redacted in "Co
 kubectl -n kube-system get deploy aws-load-balancer-controller
 ```
 
-## 3. wizexercise.txt (≈2 min)
+## 3. wizexercise.txt
 ```bash
 # how it got in: application/tasky/Dockerfile (RUN printf ... > /app/wizexercise.txt)
 IMAGE=$(kubectl -n tasky get deploy tasky -o jsonpath='{.spec.template.spec.containers[0].image}')
@@ -125,12 +125,12 @@ fields @timestamp, verb, objectRef.resource, objectRef.namespace
 | filter user.username = "system:serviceaccount:tasky:tasky" | sort @timestamp desc | limit 20
 ```
 
-## 7. Pipelines (≈5 min)
+## 7. Pipelines
 GitHub → Actions: `infra` run (Checkov gate, plan summary, **approval** for `infra-production`), `app` run
 (Trivy gate, SBOM, deploy, verification output) → Security tab (Checkov/Trivy/CodeQL SARIF) → Settings
 (branch protection, environments, secret scanning). Optional: open a PR that downgrades `golang-jwt` to show the gate failing.
 
-## 8. HTTPS on a subdomain (≈2 min)
+## 8. HTTPS on a subdomain
 Present it as "how I fixed finding E2". It isn't part of the required build.
 ```bash
 dig +short NS lab.todo.college @1.1.1.1                          # delegated to Route 53

@@ -518,7 +518,7 @@ flowchart LR
 | VM bootstrap / backups | `/var/log/mongo-bootstrap.log`, `journalctl -u mongo-backup`, `systemctl list-timers mongo-backup.timer` |
 | Posture / threats / CVEs | Config, GuardDuty, Inspector, Security Hub consoles |
 
-**Troubleshooting:** frequent issues and where to look first:
+**Troubleshooting:** 15 real issues hit during the build, each with diagnosis and fix, plus a runbook, are in [troubleshooting.md](troubleshooting.md). Frequent ones:
 - **Ingress has no address.** Check the LB controller logs.
 - **502/503 from the ALB.** Check the pod readiness and the service endpoints.
 - **Login fails.** Test 27017 from a pod, and check that the SG rule references the *cluster* SG.

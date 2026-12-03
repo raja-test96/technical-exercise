@@ -5,8 +5,6 @@ accidental application weaknesses inherited from upstream Tasky and left in plac
 and not deliberate. **Status** says what has actually been verified in this environment.
 Nothing is claimed for Wiz: no Wiz tenant was available.
 
-Legend: ✅ verified in AWS on 2026-11-28 (first deployment; raw output in [evidence/aws-validation-2026-11-28.txt](evidence/aws-validation-2026-11-28.txt)) and re-checked on the current deployment on 2026-12-01 ([final assessment](../docs/wiz-technical-exercise-final-assessment.md)) ·
-✅ CI = verified in the pipeline / GitHub Security tab · ❌ = control did **not** detect it (a real gap)
 
 ## Summary
 

@@ -25,7 +25,7 @@ RUN go vet -structtag=false ./... && CGO_ENABLED=0 go test -count=1 ./...
 ############################
 # Stage 3: minimal runtime image
 ############################
-FROM alpine:3.24 AS release
+FROM alpine:3.25 AS release
 
 # Build metadata written into wizexercise.txt (required by the exercise).
 ARG WIZ_NAME="Raja"
